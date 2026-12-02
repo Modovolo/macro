@@ -1,7 +1,8 @@
 # Fork-only (Modovolo/macro): build the self-host images, push them to Docker
 # Hub, and deploy to the k8s cluster. See selfhost/k8s/README.md.
 #
-# Images are tagged with selfhost/k8s/images/tag.sh (a hash of their inputs),
+# Started by "selfhost: release", or by hand to redeploy main (e.g. after a
+# manifest change). Images are tagged with selfhost/k8s/images/tag.sh (a hash of their inputs),
 # so a commit that only changes manifests or docs rebuilds nothing.
 #
 # Secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN (repo);
@@ -11,10 +12,18 @@
 name: "selfhost: build & deploy"
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      ref: {type: string, required: true}
+      images: {type: string, default: ""}
+      force: {type: boolean, default: false}
+      deploy: {type: boolean, default: true}
   workflow_dispatch:
     inputs:
+      ref:
+        description: "Commit or branch to build and deploy"
+        type: string
+        default: main
       images:
         description: "Images to build, space-separated (empty = all)"
         type: string
@@ -45,10 +54,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
       images: ${{ steps.plan.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - id: plan
         env:
@@ -57,8 +68,9 @@ jobs:
           tag=$(selfhost/k8s/images/tag.sh)
           images=${INPUT_IMAGES:-services proxy init sync websocket lexical ai-editing opensearch}
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "images=$(printf '%s\n' $images | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
-          echo "tag \`$tag\` for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "tag \`$tag\` for $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: plan
@@ -83,6 +95,7 @@ jobs:
       - if: steps.exists.outputs.skip != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       # The Rust images need far more than the runner's ~14 GB free disk.
       - if: steps.exists.outputs.skip != 'true'
@@ -103,7 +116,7 @@ jobs:
 
   deploy:
     needs: [plan, build]
-    if: github.event_name == 'push' || inputs.deploy
+    if: inputs.deploy
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment:
@@ -114,6 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - name: Kubeconfig
         env:

@@ -49,15 +49,20 @@ CI finds the images already pushed and goes straight to deploying.
 
 ## CI (GitHub Actions on the fork)
 
-- **`selfhost: sync upstream`**, daily and on demand: merges `macro-inc/macro`
-  `main` into the fork's `main` (GitHub's merge-upstream API), then disables
-  every non-`selfhost-` workflow and cancels their pending runs. Upstream's
-  workflows need upstream's runners, secrets and cloud accounts.
-- **`selfhost: build & deploy`**, on every push to `main` and on demand
-  (inputs: `images`, `force`, `deploy`): builds missing images in parallel on
-  hosted runners, pushes them, then runs `deploy.sh` in environment `selfhost`.
-  It waits for `macro-init` and every rollout, and dumps pods and events on
-  failure.
+Deploys are deliberate: upstream tags releases several times a day, and we
+only take the notable ones. Nothing runs on a schedule or on push.
+
+- **`selfhost: release`** (run by hand, input `release` = upstream tag such as
+  `v2026.12.1.2`, or `latest`): merges that tag into the fork's `main`,
+  re-disables upstream's workflows, then builds and deploys the merge.
+- **`selfhost: build & deploy`** (called by the above, or by hand with a `ref`
+  to redeploy, e.g. after a manifest change): builds missing images in
+  parallel on hosted runners, pushes them, then runs `deploy.sh` in environment
+  `selfhost`. It waits for `macro-init` and every rollout, and dumps pods and
+  events on failure.
+- **`selfhost: disable upstream workflows`**: disables every non-`selfhost-`
+  workflow and cancels their pending runs. Upstream's workflows need
+  upstream's runners, secrets and cloud accounts.
 
 Setup (one-time):
 
@@ -70,7 +75,7 @@ Setup (one-time):
    Contents + Workflows read/write).
    Environment `selfhost` secret: `KUBE_CONFIG` = `base64 -w0` of the
    kubeconfig. Then delete the file.
-4. Run **selfhost: sync upstream** once by hand to disable upstream's workflows.
+4. Run **selfhost: disable upstream workflows** once by hand.
 
 ## Deploy by hand
 

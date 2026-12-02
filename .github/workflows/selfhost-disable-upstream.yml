@@ -1,40 +1,19 @@
-# Fork-only (Modovolo/macro): keep main current with macro-inc/macro, and keep
-# every upstream workflow disabled (they target upstream's runners, secrets
-# and cloud accounts). The merge pushes to main, which triggers
-# "selfhost: build & deploy".
-#
-# Secret SYNC_TOKEN: a fine-grained PAT for this repo with Contents and
-# Workflows read/write. The default token can't push upstream's workflow
-# file changes.
-name: "selfhost: sync upstream"
+# Fork-only (Modovolo/macro): disable every workflow not named selfhost-*, and
+# cancel their pending runs. Upstream's workflows need upstream's runners,
+# secrets and cloud accounts. Run once by hand after forking; "selfhost:
+# release" re-runs it after each merge, since a release can add workflows.
+name: "selfhost: disable upstream workflows"
 
 on:
-  schedule:
-    - cron: "17 6 * * *"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: selfhost-sync-upstream
-
 jobs:
-  sync:
+  disable:
     if: github.event.repository.fork
-    runs-on: ubuntu-latest
-    steps:
-      - name: Merge upstream main
-        env:
-          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
-        run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::secret SYNC_TOKEN is not set"; exit 1; }
-          gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main \
-            --jq '"\(.merge_type): \(.message)"' | tee -a "$GITHUB_STEP_SUMMARY"
-
-  disable-upstream-workflows:
-    needs: sync
-    if: always() && github.event.repository.fork
     runs-on: ubuntu-latest
     permissions:
       actions: write

@@ -1,0 +1,79 @@
+# Fork-only (Modovolo/macro): take an upstream release to the self-hosted
+# deployment. Merges the chosen macro-inc/macro release tag into main, keeps
+# upstream's workflows disabled, then builds, pushes and deploys that merge.
+#
+# Secret SYNC_TOKEN: a fine-grained PAT for this repo with Contents and
+# Workflows read/write. The default token can't push upstream's workflow
+# file changes.
+name: "selfhost: release"
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Upstream release tag (e.g. v2026.12.1.2), or 'latest'"
+        type: string
+        default: latest
+      deploy:
+        description: "Deploy after building"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-release
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event.repository.fork
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ secrets.SYNC_TOKEN }}
+      - id: merge
+        name: Merge the upstream release into main
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::secret SYNC_TOKEN is not set"; exit 1; }
+          if [ "$RELEASE" = latest ]; then
+            RELEASE=$(gh api repos/macro-inc/macro/releases/latest --jq .tag_name)
+          fi
+          case $RELEASE in v[0-9]*) ;; *) echo "::error::not a release tag: $RELEASE"; exit 1 ;; esac
+          git fetch --no-tags https://github.com/macro-inc/macro.git "refs/tags/$RELEASE:refs/upstream/$RELEASE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge-base --is-ancestor "refs/upstream/$RELEASE" HEAD; then
+            echo "main already contains $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git merge --no-edit -m "chore(selfhost): merge upstream $RELEASE" "refs/upstream/$RELEASE"
+            git push origin HEAD:main
+            echo "merged $RELEASE into main" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  disable-upstream-workflows:
+    needs: merge
+    permissions:
+      actions: write
+    uses: ./.github/workflows/selfhost-disable-upstream.yml
+
+  build-deploy:
+    needs: merge
+    permissions:
+      contents: read
+    uses: ./.github/workflows/selfhost-build-deploy.yml
+    with:
+      ref: ${{ needs.merge.outputs.sha }}
+      deploy: ${{ inputs.deploy }}
+    secrets: inherit
