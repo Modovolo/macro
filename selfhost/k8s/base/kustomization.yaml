@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: macro
+labels:
+  - pairs: {app.kubernetes.io/part-of: macro}
+resources:
+  - namespace.yaml
+  - rendered/env-secret.yaml
+  - infra.yaml
+  - services.yaml
+  - edge.yaml
+  - init-job.yaml
+configMapGenerator:
+  - name: fusionauth-kickstart
+    files: [kickstart.json=rendered/kickstart.json]
+  - name: openbao-config
+    files:
+      - local.hcl=../../../infra/local/openbao/local.hcl
+      - start.sh=../../../infra/local/openbao/start.sh
+  - name: emulator-files
+    files:
+      - gmail-seed.yaml=../../../crates/gmail_emulator/seed.example.yaml
+      - outlook-seed.yaml=../../../crates/outlook_emulator/seed.example.yaml
+      - ca.pem=../../../infra/local/certs/ca.pem

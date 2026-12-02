@@ -1,0 +1,20 @@
+# Idempotent bring-up: DB create+migrate, OpenSearch indices, wait for the
+# FusionAuth kickstart. Re-run after upgrades:
+#   kubectl -n macro delete job macro-init --ignore-not-found && kubectl apply -k overlays/lke
+apiVersion: batch/v1
+kind: Job
+metadata: {name: macro-init}
+spec:
+  backoffLimit: 20
+  template:
+    metadata: {labels: {app: macro-init}}
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: macro-init
+          command: ["/usr/local/bin/macro-init.sh"]
+          envFrom: [{secretRef: {name: macro-env}}]
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}

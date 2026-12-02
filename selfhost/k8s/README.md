@@ -1,0 +1,115 @@
+# Macro on LKE (demo deploy)
+
+Runs upstream Macro's **local stack** (`cargo x stack up --no-doppler`) on the
+LKE cluster at `https://macro.modovolo.com`, in namespace `macro`, pinned to
+node pool `1068442` (3× 8 GB).
+
+It is demo-grade on purpose. LocalStack stands in for AWS. Google, Microsoft
+and Stripe are emulated or stubbed. AI models are emulated. Login is
+passwordless, and the code is returned directly
+(`authentication_service/return_passwordless_code`). Every secret is
+upstream's checked-in test secret. **That is why the whole host sits behind
+the Keycloak gate (oauth2-proxy)**. Never remove it.
+
+## Layout
+
+Everything self-host lives under `selfhost/` and in `.github/workflows/selfhost-*.yml`,
+paths upstream never touches, so merging upstream never conflicts.
+
+| Path | What |
+| --- | --- |
+| `generated/` | Upstream-generated local config (env, Caddyfile, kickstart, portmap), see *Regenerating* |
+| `render.py` | Rewrites `generated/` for k8s: public URLs → `https://macro.modovolo.com`, Caddy → plain HTTP and k8s service names, env → `Secret/macro-env` |
+| `gen_services.py` | Generates `base/services.yaml` (one Deployment + Service per app service) |
+| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
+| `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
+| `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
+| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI |
+
+Request flow: ingress-nginx (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
+router + static web bundle at `/app`) → services.
+
+Bring-up order is handled by:
+- **`Job/macro-init`**: creates the DB and runs sqlx migrations, creates the
+  OpenSearch indices, and waits for the FusionAuth kickstart. `deploy.sh`
+  re-creates it on every deploy.
+- **LocalStack's `provision` sidecar**: runs upstream's `localstack-provision`
+  on every LocalStack start, because LocalStack keeps no state.
+- Kafka auto-creates topics.
+
+Services crash-loop until their dependencies are up. That is expected, and
+they settle on their own.
+
+## Image tags
+
+`images/tag.sh` hashes every image input of a commit: the repo tree minus
+`.github/` and `selfhost/`, plus `images/`, `generated/` and `render.py`. A
+commit that only touches manifests, docs or workflows keeps the same tag, so
+CI finds the images already pushed and goes straight to deploying.
+
+## CI (GitHub Actions on the fork)
+
+- **`selfhost: sync upstream`**, daily and on demand: merges `macro-inc/macro`
+  `main` into the fork's `main` (GitHub's merge-upstream API), then disables
+  every non-`selfhost-` workflow and cancels their pending runs. Upstream's
+  workflows need upstream's runners, secrets and cloud accounts.
+- **`selfhost: build & deploy`**, on every push to `main` and on demand
+  (inputs: `images`, `force`, `deploy`): builds missing images in parallel on
+  hosted runners, pushes them, then runs `deploy.sh` in environment `selfhost`.
+  It waits for `macro-init` and every rollout, and dumps pods and events on
+  failure.
+
+Setup (one-time):
+
+1. Prerequisites below (DNS, Keycloak redirect URI).
+2. `ci/bootstrap.sh /some/private/path/macro-deployer.kubeconfig`, with your
+   admin context. It creates the namespace, the gate secret, and a
+   ServiceAccount limited to namespace `macro`, and writes its kubeconfig.
+3. Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access
+   token with read/write), `SYNC_TOKEN` (fine-grained PAT on this repo:
+   Contents + Workflows read/write).
+   Environment `selfhost` secret: `KUBE_CONFIG` = `base64 -w0` of the
+   kubeconfig. Then delete the file.
+4. Run **selfhost: sync upstream** once by hand to disable upstream's workflows.
+
+## Deploy by hand
+
+```bash
+images/build.sh                 # all images; or e.g. images/build.sh services proxy
+./deploy.sh                     # tag defaults to images/tag.sh for HEAD
+```
+
+Both use the committed `HEAD`. Commit first, or set `TAG=` explicitly.
+
+Prerequisites (one-time):
+- DNS: `macro.modovolo.com` A → `139.144.165.10` (the ingress IP).
+- Keycloak (`ghn.modovolo.com`, realm `workspace`): add
+  `https://macro.modovolo.com/oauth2/callback` to the **portal** client's
+  valid redirect URIs. `ci/bootstrap.sh` reuses that client's secret.
+
+## Regenerating `generated/`
+
+When upstream changes its local env, routes or kickstart:
+
+```bash
+\cd "$(git rev-parse --show-toplevel)"
+mkdir -p /tmp/shim && printf '#!/bin/sh\necho macro.modovolo.com\n' > /tmp/shim/hostname && chmod +x /tmp/shim/hostname
+mkdir -p /tmp/fakebins && for b in $(sed -n 's/^ARG BINS="\(.*\)"/\1/p' selfhost/k8s/images/services.Dockerfile); do
+  touch /tmp/fakebins/$b; chmod +x /tmp/fakebins/$b; done
+PATH=/tmp/shim:$PATH MACRO_LOCAL_DRY_RUN=1 cargo x stack up --no-doppler --no-computers --traces off --binaries-dir /tmp/fakebins
+cp -r infra/local/generated/macro/{local.generated.env,kickstart,proxy,portmap.json} selfhost/k8s/generated/
+```
+
+The fake bins only satisfy an existence check. The dry run prints commands
+instead of running them. Don't copy the `*.pem` files (they are
+gitignored and unused). Commit; CI rebuilds and redeploys. Regenerating is
+manual: when upstream adds or renames an env var, services fail on start-up
+until it is done.
+
+## Not working (by design, for a demo)
+
+- Agent sandboxes and "computers": the agent harness wants a Docker socket.
+- Google and Microsoft sign-in: the emulators need browser-reachable ports.
+  Use passwordless email login. Codes also land in Mailpit at `/mailpit/`.
+- Analytics proxy (`/i/*`): not deployed, so requests there get 502, which is harmless.
+- Real email, AI, payments: all stubbed.

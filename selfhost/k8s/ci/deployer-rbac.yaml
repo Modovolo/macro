@@ -1,0 +1,35 @@
+# The identity CI deploys as: full control of namespace `macro` (built-in
+# `admin` role), plus get/patch on that one Namespace object (deploy.sh
+# applies it). Nothing else in the cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: macro-deployer, namespace: macro}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: macro-deployer-token
+  namespace: macro
+  annotations: {kubernetes.io/service-account.name: macro-deployer}
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: macro-deployer, namespace: macro}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin}
+subjects: [{kind: ServiceAccount, name: macro-deployer, namespace: macro}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: macro-deployer-namespace}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    resourceNames: [macro]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: macro-deployer-namespace}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: macro-deployer-namespace}
+subjects: [{kind: ServiceAccount, name: macro-deployer, namespace: macro}]

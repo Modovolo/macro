@@ -1,0 +1,7 @@
+# Upstream ignores **/*.env; this one is the checked-in input to render.py.
+!k8s/generated/local.generated.env
+# Never commit keys/certs from a regenerate (render.py doesn't use them).
+k8s/generated/**/*.pem
+# Per-deploy overlay written by deploy.sh.
+k8s/overlays/.deploy/
+__pycache__/

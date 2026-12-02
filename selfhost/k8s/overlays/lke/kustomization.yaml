@@ -1,0 +1,11 @@
+# This cluster: pin everything to the dedicated 8 GB pool. Image tags are set
+# per deploy by deploy.sh (overlays/.deploy, from images/tag.sh).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+patches:
+  - target: {kind: "(Deployment|StatefulSet|Job)"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: {lke.linode.com/pool-id: "1068442"}

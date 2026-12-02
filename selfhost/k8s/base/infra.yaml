@@ -1,0 +1,368 @@
+# Backing services, mirroring docker/docker-compose-databases.yml,
+# infra/stacks/fusionauth-instance/docker-compose.yml and the aux services in
+# docker/docker-compose.yml. Single replica each; demo-grade.
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres}
+spec:
+  selector: {app: postgres}
+  ports: [{name: pg, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg18
+          args: ["postgres", "-c", "max_connections=500", "-c", "shared_preload_libraries=pg_stat_statements"]
+          env:
+            - {name: POSTGRES_USER, value: user}
+            - {name: POSTGRES_PASSWORD, value: password}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "user"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 2Gi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 20Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: fusionauth-db}
+spec:
+  selector: {app: fusionauth-db}
+  ports: [{name: pg, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: fusionauth-db}
+spec:
+  serviceName: fusionauth-db
+  replicas: 1
+  selector: {matchLabels: {app: fusionauth-db}}
+  template:
+    metadata: {labels: {app: fusionauth-db}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16.0-bookworm
+          env:
+            - {name: POSTGRES_USER, value: postgres}
+            - {name: POSTGRES_PASSWORD, value: postgres}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "postgres"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: fusionauth}
+spec:
+  selector: {app: fusionauth}
+  ports: [{name: http, port: 9011}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: fusionauth}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: fusionauth}}
+  template:
+    metadata: {labels: {app: fusionauth}}
+    spec:
+      containers:
+        - name: fusionauth
+          image: fusionauth/fusionauth-app:1.62.1
+          env:
+            - {name: DATABASE_URL, value: "jdbc:postgresql://fusionauth-db:5432/fusionauth"}
+            - {name: DATABASE_ROOT_USERNAME, value: postgres}
+            - {name: DATABASE_ROOT_PASSWORD, value: postgres}
+            - {name: DATABASE_USERNAME, value: fusionauth}
+            - {name: FUSIONAUTH_APP_KICKSTART_FILE, value: /usr/local/fusionauth/kickstart/kickstart.json}
+            - {name: FUSIONAUTH_APP_MEMORY, value: 512M}
+            - {name: FUSIONAUTH_APP_RUNTIME_MODE, value: development}
+            - {name: FUSIONAUTH_APP_URL, value: "http://fusionauth:9011"}
+            - {name: SEARCH_TYPE, value: database}
+          ports: [{containerPort: 9011}]
+          readinessProbe:
+            httpGet: {path: /api/status, port: 9011}
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+            requests: {cpu: 100m, memory: 768Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: kickstart, mountPath: /usr/local/fusionauth/kickstart}
+            - {name: config, mountPath: /usr/local/fusionauth/config}
+      volumes:
+        - {name: kickstart, configMap: {name: fusionauth-kickstart}}
+        - {name: config, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis}
+spec:
+  selector: {app: redis}
+  ports: [{name: redis, port: 6379}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      containers:
+        - name: redis
+          image: redis/redis-stack-server:latest
+          env: [{name: ALLOW_EMPTY_PASSWORD, value: "yes"}]
+          ports: [{containerPort: 6379}]
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kafka}
+spec:
+  selector: {app: kafka}
+  publishNotReadyAddresses: true
+  ports: [{name: plaintext, port: 29092}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: kafka}
+spec:
+  serviceName: kafka
+  replicas: 1
+  selector: {matchLabels: {app: kafka}}
+  template:
+    metadata: {labels: {app: kafka}}
+    spec:
+      securityContext: {fsGroup: 1000}
+      enableServiceLinks: false  # KAFKA_PORT etc. would collide with the image's env parsing
+      containers:
+        - name: kafka
+          image: apache/kafka:3.9.1
+          env:
+            - {name: CLUSTER_ID, value: TWFjcm9Mb2NhbEthZmthMQ}
+            - {name: KAFKA_NODE_ID, value: "1"}
+            - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
+            - {name: KAFKA_LISTENERS, value: "PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093"}
+            - {name: KAFKA_ADVERTISED_LISTENERS, value: "PLAINTEXT://kafka:29092"}
+            - {name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"}
+            - {name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLLER}
+            - {name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:29093"}
+            - {name: KAFKA_INTER_BROKER_LISTENER_NAME, value: PLAINTEXT}
+            - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "true"}
+            - {name: KAFKA_NUM_PARTITIONS, value: "6"}
+            - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx512m"}
+          ports: [{containerPort: 29092}]
+          readinessProbe:
+            tcpSocket: {port: 29092}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 768Mi}
+            limits: {memory: 1Gi}
+          volumeMounts: [{name: data, mountPath: /var/lib/kafka/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: search}
+spec:
+  selector: {app: search}
+  ports: [{name: http, port: 9200}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: search}
+spec:
+  serviceName: search
+  replicas: 1
+  selector: {matchLabels: {app: search}}
+  template:
+    metadata: {labels: {app: search}}
+    spec:
+      securityContext: {fsGroup: 1000}
+      containers:
+        - name: opensearch
+          image: macro-opensearch
+          env:
+            - {name: cluster.name, value: search}
+            - {name: node.name, value: search}
+            - {name: discovery.type, value: single-node}
+            - {name: bootstrap.memory_lock, value: "false"}
+            - {name: OPENSEARCH_JAVA_OPTS, value: "-Xms512m -Xmx512m"}
+            - {name: DISABLE_INSTALL_DEMO_CONFIG, value: "true"}
+          ports: [{containerPort: 9200}]
+          readinessProbe:
+            httpGet: {path: /, port: 9200}
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {memory: 1536Mi}
+          volumeMounts: [{name: data, mountPath: /usr/share/opensearch/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: localstack}
+spec:
+  selector: {app: localstack}
+  ports: [{name: edge, port: 4566}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: localstack}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: localstack}}
+  template:
+    metadata: {labels: {app: localstack}}
+    spec:
+      initContainers:
+        # Native sidecar: re-provisions resources every time LocalStack starts
+        # (its state is not persisted). Pod is Ready only once it has.
+        - name: provision
+          image: macro-init
+          restartPolicy: Always
+          command: ["/usr/local/bin/localstack-provision.sh"]
+          envFrom: [{secretRef: {name: macro-env}}]
+          readinessProbe:
+            exec: {command: ["test", "-f", "/tmp/provisioned"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+      containers:
+        - name: localstack
+          image: localstack/localstack:4
+          env:
+            - {name: SERVICES, value: "sqs,dynamodb,s3,kms"}
+          ports: [{containerPort: 4566}]
+          readinessProbe:
+            httpGet: {path: /_localstack/health, port: 4566}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1536Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mailpit}
+spec:
+  selector: {app: mailpit}
+  ports:
+    - {name: smtp, port: 1025}
+    - {name: http, port: 8025}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mailpit}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mailpit}}
+  template:
+    metadata: {labels: {app: mailpit}}
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.20
+          env:
+            - {name: MP_SMTP_AUTH_ACCEPT_ANY, value: "1"}
+            - {name: MP_SMTP_AUTH_ALLOW_INSECURE, value: "1"}
+            - {name: MP_WEBROOT, value: /mailpit}
+          ports: [{containerPort: 1025}, {containerPort: 8025}]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: openbao}
+spec:
+  selector: {app: openbao}
+  ports: [{name: http, port: 8200}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: openbao}
+spec:
+  serviceName: openbao
+  replicas: 1
+  selector: {matchLabels: {app: openbao}}
+  template:
+    metadata: {labels: {app: openbao}}
+    spec:
+      containers:
+        - name: openbao
+          image: openbao/openbao:2.7.2
+          command: ["/usr/bin/dumb-init", "--", "/bin/sh", "/openbao/config/start.sh"]
+          env: [{name: BAO_ADDR, value: "http://127.0.0.1:8200"}]
+          ports: [{containerPort: 8200}]
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: config, mountPath: /openbao/config/macro-local.hcl, subPath: local.hcl}
+            - {name: config, mountPath: /openbao/config/start.sh, subPath: start.sh}
+            - {name: data, mountPath: /openbao/file}
+      volumes:
+        - {name: config, configMap: {name: openbao-config}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}

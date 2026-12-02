@@ -1,0 +1,18 @@
+{
+  "instance": "macro",
+  "webAppUrl": "http://localhost:3000",
+  "hosts": {
+    "auth": "http://localhost:8080",
+    "cognition": "http://localhost:8101/cognition",
+    "connection": "http://localhost:8082",
+    "contacts": "http://localhost:8083",
+    "email": "http://localhost:8087",
+    "notification": "http://localhost:8089",
+    "properties": "http://localhost:8086",
+    "search": "http://localhost:8086",
+    "static-files": "http://localhost:8094",
+    "storage": "http://localhost:8086",
+    "unfurl": "http://localhost:8095"
+  },
+  "sdkWebhookHostReceiverPort": 8789
+}

@@ -1,0 +1,117 @@
+# Single public origin: ingress-nginx (TLS + Keycloak gate) -> Caddy (upstream's
+# local-stack router + static web bundle) -> services.
+#
+# The gate matters: this stack runs with upstream's checked-in test secrets
+# (JWT signing keys, FusionAuth API key) and passwordless sign-up, so it must
+# never be reachable without the oauth2-proxy check in front.
+---
+apiVersion: v1
+kind: Service
+metadata: {name: proxy}
+spec:
+  selector: {app: proxy}
+  ports: [{name: http, port: 8090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: proxy}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: proxy}}
+  template:
+    metadata: {labels: {app: proxy}}
+    spec:
+      containers:
+        - name: caddy
+          image: macro-proxy
+          ports: [{containerPort: 8090}]
+          readinessProbe:
+            tcpSocket: {port: 8090}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: oauth2-proxy}
+spec:
+  selector: {app: oauth2-proxy}
+  ports: [{name: http, port: 4180}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: oauth2-proxy}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: oauth2-proxy}}
+  template:
+    metadata: {labels: {app: oauth2-proxy}}
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+          args:
+            - --provider=keycloak-oidc
+            - --oidc-issuer-url=https://ghn.modovolo.com/realms/workspace
+            - --client-id=portal
+            - --redirect-url=https://macro.modovolo.com/oauth2/callback
+            - --http-address=0.0.0.0:4180
+            - --reverse-proxy=true
+            - --code-challenge-method=S256
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --cookie-name=_macro_gate
+            - --email-domain=*
+            - --scope=openid profile email
+            - --session-cookie-minimal=true
+            - --upstream=static://200
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: macro-oauth2-proxy, key: OAUTH2_PROXY_CLIENT_SECRET}}
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom: {secretKeyRef: {name: macro-oauth2-proxy, key: OAUTH2_PROXY_COOKIE_SECRET}}
+          ports: [{containerPort: 4180}]
+          readinessProbe:
+            httpGet: {path: /ping, port: 4180}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: macro
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/auth-url: "http://oauth2-proxy.macro.svc.cluster.local:4180/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://$host/oauth2/start?rd=$escaped_request_uri"
+    nginx.ingress.kubernetes.io/proxy-body-size: "200m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [macro.modovolo.com], secretName: macro-tls}]
+  rules:
+    - host: macro.modovolo.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: proxy, port: {number: 8090}}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: macro-oauth2
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [macro.modovolo.com], secretName: macro-tls}]
+  rules:
+    - host: macro.modovolo.com
+      http:
+        paths:
+          - path: /oauth2
+            pathType: Prefix
+            backend: {service: {name: oauth2-proxy, port: {number: 4180}}}
