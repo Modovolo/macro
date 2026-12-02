@@ -1,5 +1,5 @@
 # Fork-only (Modovolo/macro): take an upstream release to the self-hosted
-# deployment.
+# deployment. Run by hand from the Actions tab; nothing triggers it.
 #
 # Branches: `main` mirrors macro-inc/macro main exactly (fast-forward only,
 # never committed to). `selfhost` (the fork's default branch) is upstream plus

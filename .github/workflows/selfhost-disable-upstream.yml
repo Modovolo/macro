@@ -2,6 +2,9 @@
 # cancel their pending runs. Upstream's workflows need upstream's runners,
 # secrets and cloud accounts. Run once by hand after forking; "selfhost:
 # release" re-runs it after each merge, since a release can add workflows.
+#
+# GitHub registers a workflow only when a push to the default branch changes
+# its file; a selfhost-* workflow missing from the Actions tab needs one.
 name: "selfhost: disable upstream workflows"
 
 on:
