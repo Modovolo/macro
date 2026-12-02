@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One-time cluster setup, run locally with your admin kube context:
 #   - namespace `macro`
-#   - Secret macro-oauth2-proxy (the Keycloak gate; reuses the portal client)
+#   - Secret macro-oauth2-proxy (the Keycloak gate: client `macro` in realm
+#     `workspace`; secret from MACRO_OIDC_CLIENT_SECRET, or prompted)
 #   - ServiceAccount macro-deployer, scoped to the namespace (ci/deployer-rbac.yaml)
 # Writes a kubeconfig for that ServiceAccount to OUT. Store it base64-encoded as
 # the KUBE_CONFIG secret of the GitHub environment `selfhost`, then delete it.
@@ -14,8 +15,11 @@ NS=macro
 kubectl apply -f base/namespace.yaml
 
 if ! kubectl -n $NS get secret macro-oauth2-proxy >/dev/null 2>&1; then
-  client_secret=$(kubectl -n portal get secret portal-oauth2-proxy \
-    -o jsonpath='{.data.OAUTH2_PROXY_CLIENT_SECRET}' | base64 -d)
+  client_secret="${MACRO_OIDC_CLIENT_SECRET:-}"
+  if [ -z "$client_secret" ]; then
+    read -rsp "Keycloak client 'macro' secret: " client_secret; echo >&2
+  fi
+  [ -n "$client_secret" ] || { echo "no client secret given" >&2; exit 1; }
   kubectl -n $NS create secret generic macro-oauth2-proxy \
     --from-literal=OAUTH2_PROXY_CLIENT_SECRET="$client_secret" \
     --from-literal=OAUTH2_PROXY_COOKIE_SECRET="$(head -c 32 /dev/urandom | base64 | tr -d '\n' | tr '+/' '-_' | cut -c1-32)"

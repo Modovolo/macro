@@ -76,7 +76,8 @@ Setup (one-time):
    branch to `selfhost`: GitHub only offers "Run workflow" for workflows on
    the default branch.
 2. `ci/bootstrap.sh /some/private/path/macro-deployer.kubeconfig`, with your
-   admin context. It creates the namespace, the gate secret, and a
+   admin context. It creates the namespace, the gate secret (prompts for the
+   `macro` client secret), and a
    ServiceAccount limited to namespace `macro`, and writes its kubeconfig.
 3. Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access
    token with read/write), `SYNC_TOKEN` (fine-grained PAT on this repo:
@@ -96,9 +97,11 @@ Both use the committed `HEAD`. Commit first, or set `TAG=` explicitly.
 
 Prerequisites (one-time):
 - DNS: `macro.modovolo.com` A → `139.144.165.10` (the ingress IP).
-- Keycloak (`ghn.modovolo.com`, realm `workspace`): add
-  `https://macro.modovolo.com/oauth2/callback` to the **portal** client's
-  valid redirect URIs. `ci/bootstrap.sh` reuses that client's secret.
+- Keycloak (`ghn.modovolo.com`, realm `workspace`): a confidential client
+  `macro` with only the standard flow on (PKCE S256), redirect URI
+  `https://macro.modovolo.com/oauth2/callback`, and an Audience mapper adding
+  `macro` to its tokens (oauth2-proxy rejects tokens without it).
+  `ci/bootstrap.sh` asks for its secret.
 
 ## Regenerating `generated/`
 

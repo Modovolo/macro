@@ -54,7 +54,7 @@ spec:
           args:
             - --provider=keycloak-oidc
             - --oidc-issuer-url=https://ghn.modovolo.com/realms/workspace
-            - --client-id=portal
+            - --client-id=macro
             - --redirect-url=https://macro.modovolo.com/oauth2/callback
             - --http-address=0.0.0.0:4180
             - --reverse-proxy=true
