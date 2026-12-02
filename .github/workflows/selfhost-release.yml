@@ -1,6 +1,13 @@
 # Fork-only (Modovolo/macro): take an upstream release to the self-hosted
-# deployment. Merges the chosen macro-inc/macro release tag into main, keeps
-# upstream's workflows disabled, then builds, pushes and deploys that merge.
+# deployment.
+#
+# Branches: `main` mirrors macro-inc/macro main exactly (fast-forward only,
+# never committed to). `selfhost` (the fork's default branch) is upstream plus
+# selfhost/ and these workflows; releases merge into it and deploys come from it.
+#
+# Steps: merge the chosen release tag into `selfhost`, keep upstream's
+# workflows disabled, fast-forward `main` to upstream main, then build, push
+# and deploy the merge.
 #
 # Secret SYNC_TOKEN: a fine-grained PAT for this repo with Contents and
 # Workflows read/write. The default token can't push upstream's workflow
@@ -35,12 +42,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: selfhost
           fetch-depth: 0
           filter: blob:none
           token: ${{ secrets.SYNC_TOKEN }}
       - id: merge
-        name: Merge the upstream release into main
+        name: Merge the upstream release into selfhost
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
           RELEASE: ${{ inputs.release }}
@@ -50,23 +57,41 @@ jobs:
             RELEASE=$(gh api repos/macro-inc/macro/releases/latest --jq .tag_name)
           fi
           case $RELEASE in v[0-9]*) ;; *) echo "::error::not a release tag: $RELEASE"; exit 1 ;; esac
+          # Fetched into a private ref namespace: pushing tags would fire upstream's tag workflows.
           git fetch --no-tags https://github.com/macro-inc/macro.git "refs/tags/$RELEASE:refs/upstream/$RELEASE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git merge-base --is-ancestor "refs/upstream/$RELEASE" HEAD; then
-            echo "main already contains $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "selfhost already contains $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             git merge --no-edit -m "chore(selfhost): merge upstream $RELEASE" "refs/upstream/$RELEASE"
-            git push origin HEAD:main
-            echo "merged $RELEASE into main" | tee -a "$GITHUB_STEP_SUMMARY"
+            git push origin HEAD:selfhost
+            echo "merged $RELEASE into selfhost" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  # Before main moves: a release can add workflows that trigger on pushes to main.
   disable-upstream-workflows:
     needs: merge
     permissions:
       actions: write
     uses: ./.github/workflows/selfhost-disable-upstream.yml
+
+  mirror-main:
+    needs: disable-upstream-workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fast-forward main to upstream main
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/macro-inc:macro:main...main" --jq .ahead_by)
+          if [ "$ahead" != 0 ]; then
+            echo "::error::main has $ahead commit(s) that upstream doesn't; it must mirror upstream. Move them to selfhost and reset main."
+            exit 1
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main \
+            --jq '"main: \(.merge_type) \(.message)"' | tee -a "$GITHUB_STEP_SUMMARY"
 
   build-deploy:
     needs: merge

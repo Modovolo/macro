@@ -13,8 +13,13 @@ the Keycloak gate (oauth2-proxy)**. Never remove it.
 
 ## Layout
 
-Everything self-host lives under `selfhost/` and in `.github/workflows/selfhost-*.yml`,
-paths upstream never touches, so merging upstream never conflicts.
+Branches on the fork:
+- **`main`** mirrors upstream `main` exactly. Only `selfhost: release`
+  fast-forwards it; never commit to it.
+- **`selfhost`** (the default branch) is upstream plus `selfhost/` and
+  `.github/workflows/selfhost-*.yml`, paths upstream never touches, so merging
+  upstream never conflicts. Make changes here (or in PRs into it); builds and
+  deploys come from it.
 
 | Path | What |
 | --- | --- |
@@ -53,8 +58,9 @@ Deploys are deliberate: upstream tags releases several times a day, and we
 only take the notable ones. Nothing runs on a schedule or on push.
 
 - **`selfhost: release`** (run by hand, input `release` = upstream tag such as
-  `v2026.12.1.2`, or `latest`): merges that tag into the fork's `main`,
-  re-disables upstream's workflows, then builds and deploys the merge.
+  `v2026.12.1.2`, or `latest`): merges that tag into `selfhost`, re-disables
+  upstream's workflows, fast-forwards `main` to upstream `main`, then builds
+  and deploys the merge.
 - **`selfhost: build & deploy`** (called by the above, or by hand with a `ref`
   to redeploy, e.g. after a manifest change): builds missing images in
   parallel on hosted runners, pushes them, then runs `deploy.sh` in environment
@@ -66,7 +72,9 @@ only take the notable ones. Nothing runs on a schedule or on push.
 
 Setup (one-time):
 
-1. Prerequisites below (DNS, Keycloak redirect URI).
+1. Prerequisites below (DNS, Keycloak redirect URI). Set the fork's default
+   branch to `selfhost`: GitHub only offers "Run workflow" for workflows on
+   the default branch.
 2. `ci/bootstrap.sh /some/private/path/macro-deployer.kubeconfig`, with your
    admin context. It creates the namespace, the gate secret, and a
    ServiceAccount limited to namespace `macro`, and writes its kubeconfig.

@@ -1,7 +1,7 @@
 # Fork-only (Modovolo/macro): build the self-host images, push them to Docker
 # Hub, and deploy to the k8s cluster. See selfhost/k8s/README.md.
 #
-# Started by "selfhost: release", or by hand to redeploy main (e.g. after a
+# Started by "selfhost: release", or by hand to redeploy the selfhost branch (e.g. after a
 # manifest change). Images are tagged with selfhost/k8s/images/tag.sh (a hash of their inputs),
 # so a commit that only changes manifests or docs rebuilds nothing.
 #
@@ -23,7 +23,7 @@ on:
       ref:
         description: "Commit or branch to build and deploy"
         type: string
-        default: main
+        default: selfhost
       images:
         description: "Images to build, space-separated (empty = all)"
         type: string
