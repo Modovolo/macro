@@ -73,8 +73,10 @@ jobs:
   # Before main moves: a release can add workflows that trigger on pushes to main.
   disable-upstream-workflows:
     needs: merge
+    # A called workflow can't ask for more than this; it declares both.
     permissions:
       actions: write
+      contents: read
     uses: ./.github/workflows/selfhost-disable-upstream.yml
 
   mirror-main:
