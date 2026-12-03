@@ -108,6 +108,14 @@ spec:
             - {name: FUSIONAUTH_APP_RUNTIME_MODE, value: development}
             - {name: FUSIONAUTH_APP_URL, value: "http://fusionauth:9011"}
             - {name: SEARCH_TYPE, value: database}
+            # Read by kickstart.json, which only runs on an empty database.
+            - {name: FUSIONAUTH_API_KEY, valueFrom: {secretKeyRef: {name: macro-private, key: FUSIONAUTH_API_KEY}}}
+            - {name: JWT_SECRET_KEY, valueFrom: {secretKeyRef: {name: macro-private, key: JWT_SECRET_KEY}}}
+            - {name: FUSIONAUTH_CLIENT_SECRET_KEY, valueFrom: {secretKeyRef: {name: macro-private, key: FUSIONAUTH_CLIENT_SECRET_KEY}}}
+            - {name: FUSIONAUTH_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: macro-private, key: FUSIONAUTH_ADMIN_PASSWORD}}}
+            - {name: INTERNAL_API_SECRET_KEY, valueFrom: {secretKeyRef: {name: macro-private, key: INTERNAL_API_SECRET_KEY}}}
+            - {name: GOOGLE_CLIENT_ID, valueFrom: {secretKeyRef: {name: macro-private, key: GOOGLE_CLIENT_ID}}}
+            - {name: GOOGLE_CLIENT_SECRET_KEY, valueFrom: {secretKeyRef: {name: macro-private, key: GOOGLE_CLIENT_SECRET_KEY}}}
           ports: [{containerPort: 9011}]
           # Until it's set up, FusionAuth answers everything with a 302, which an
           # httpGet probe counts as healthy. Only a 200 is ready.
@@ -296,7 +304,7 @@ spec:
           image: macro-init
           restartPolicy: Always
           command: ["/usr/local/bin/localstack-provision.sh"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           readinessProbe:
             exec: {command: ["test", "-f", "/tmp/provisioned"]}
             periodSeconds: 5
@@ -323,7 +331,8 @@ spec:
   selector: {app: mailpit}
   ports:
     - {name: smtp, port: 1025}
-    - {name: http, port: 8025}
+    # Not 8025: the proxy would serve everyone's mail at /mailpit. To read it:
+    # kubectl -n macro port-forward deploy/mailpit 8025
 ---
 apiVersion: apps/v1
 kind: Deployment

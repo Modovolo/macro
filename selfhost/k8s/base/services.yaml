@@ -21,7 +21,7 @@ spec:
         - name: authentication-service
           image: macro-services
           command: ["/app/out/authentication_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           env:
             - {name: POSTHOG_API_KEY, value: ""}
           ports: [{containerPort: 8080}]
@@ -54,7 +54,7 @@ spec:
         - name: connection-gateway
           image: macro-services
           command: ["/app/out/connection_gateway_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -85,7 +85,7 @@ spec:
         - name: contacts-service
           image: macro-services
           command: ["/app/out/contacts_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -116,7 +116,7 @@ spec:
         - name: document-storage-service
           image: macro-services
           command: ["/app/out/document_storage_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -139,7 +139,7 @@ spec:
         - name: document-upload-finalizer
           image: macro-services
           command: ["/app/out/document_upload_finalizer_local_worker"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           resources:
             requests: {cpu: 20m, memory: 64Mi}
             limits: {memory: 512Mi}
@@ -165,7 +165,7 @@ spec:
         - name: email-service
           image: macro-services
           command: ["/app/out/email_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -188,7 +188,7 @@ spec:
         - name: email-pubsub-workers
           image: macro-services
           command: ["/app/out/pubsub_workers"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           resources:
             requests: {cpu: 20m, memory: 64Mi}
             limits: {memory: 512Mi}
@@ -214,7 +214,7 @@ spec:
         - name: calendar-service
           image: macro-services
           command: ["/app/out/calendar_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -245,7 +245,7 @@ spec:
         - name: notification-service
           image: macro-services
           command: ["/app/out/notification_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -276,7 +276,7 @@ spec:
         - name: search-processing-service
           image: macro-services
           command: ["/app/out/search_processing_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -310,7 +310,7 @@ spec:
         - name: agent-harness-service
           image: macro-services
           command: ["/app/out/agent_harness_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}, {containerPort: 8102}, {containerPort: 8111}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -345,7 +345,7 @@ spec:
         - name: whatsapp-session-service
           image: macro-services
           command: ["/app/out/whatsapp_session_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -376,7 +376,7 @@ spec:
         - name: static-file-service
           image: macro-services
           command: ["/app/out/static_file_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /api/health, port: 8080}
@@ -407,7 +407,7 @@ spec:
         - name: unfurl-service
           image: macro-services
           command: ["/app/out/unfurl_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -438,7 +438,7 @@ spec:
         - name: image-proxy-service
           image: macro-services
           command: ["/app/out/image_proxy_service"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -469,7 +469,7 @@ spec:
         - name: gmail-emulator
           image: macro-services
           command: ["/app/out/gmail_emulator", "--listen", "0.0.0.0:8080", "--seed", "/etc/emulator/gmail-seed.yaml", "--push-endpoint", "http://email-service:8080/gmail/webhook"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -504,7 +504,7 @@ spec:
         - name: outlook-emulator
           image: macro-services
           command: ["/app/out/outlook_emulator", "--listen", "0.0.0.0:8080", "--seed", "/etc/emulator/outlook-seed.yaml", "--public-url", "http://outlook-emulator:8080", "--browser-url", "http://localhost:8481", "--trust-certificate", "/etc/emulator/ca.pem"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -539,7 +539,7 @@ spec:
         - name: model-emulator
           image: macro-services
           command: ["/app/out/model_emulator", "--listen", "0.0.0.0:8080"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -570,7 +570,7 @@ spec:
         - name: capsolver-emulator
           image: macro-services
           command: ["/app/out/capsolver_emulator", "--listen", "0.0.0.0:8080"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -601,7 +601,7 @@ spec:
         - name: agent-mailbox-fake-vendor
           image: macro-services
           command: ["/app/out/agent_mailbox_fake_vendor", "--listen", "0.0.0.0:8080", "--admin-key", "dse_fake_not_live"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -632,10 +632,8 @@ spec:
       containers:
         - name: sync-service
           image: macro-sync
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           env:
-            - {name: DOCUMENT_PERMISSIONS_SECRET, value: "local"}
-            - {name: DSS_INTERNAL_AUTH_KEY, value: "local"}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: ""}
           ports: [{containerPort: 8787}]
           readinessProbe:
@@ -670,7 +668,7 @@ spec:
       containers:
         - name: websocket-service
           image: macro-websocket
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 6969}]
           readinessProbe:
             tcpSocket: {port: 6969}
@@ -700,7 +698,7 @@ spec:
       containers:
         - name: lexical-service
           image: macro-lexical
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           env:
             - {name: PORT, value: "8096"}
             - {name: SYNC_SERVICE_URL, value: "http://sync-service:8787"}
@@ -733,7 +731,7 @@ spec:
       containers:
         - name: ai-editing-worker
           image: macro-ai-editing
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           ports: [{containerPort: 8933}]
           readinessProbe:
             tcpSocket: {port: 8933}

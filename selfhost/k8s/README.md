@@ -4,12 +4,13 @@ Runs upstream Macro's **local stack** (`cargo x stack up --no-doppler`) on the
 LKE cluster at `https://macro.modovolo.com`, in namespace `macro`, pinned to
 node pool `1068442` (3× 8 GB).
 
-It is demo-grade on purpose. LocalStack stands in for AWS. Google, Microsoft
-and Stripe are emulated or stubbed. AI models are emulated. Login is
-passwordless, and the code is returned directly
-(`authentication_service/return_passwordless_code`). Every secret is
-upstream's checked-in test secret. **That is why the whole host sits behind
-the Keycloak gate (oauth2-proxy)**. Never remove it.
+It is demo-grade. LocalStack stands in for AWS **and loses uploaded files when it
+restarts**. Microsoft, Stripe and AI models are emulated or stubbed. Sign-in is
+Google only: this build returns email sign-in codes to the browser
+(`authentication_service/return_passwordless_code`), so FusionAuth refuses them.
+Sign-in and service keys are private (`Secret/macro-private`), but LocalStack
+accepts anyone. **That is why the whole host sits behind the Keycloak gate
+(oauth2-proxy)**. Never remove it.
 
 ## Layout
 
@@ -29,7 +30,7 @@ Branches on the fork:
 | `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
 | `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
-| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI |
+| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private` |
 
 Request flow: ingress-nginx (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
 router + static web bundle at `/app`) → services.
@@ -40,7 +41,7 @@ Bring-up order is handled by:
   re-creates it on every deploy.
 - **LocalStack's `provision` sidecar**: runs upstream's `localstack-provision`
   on every LocalStack start, because LocalStack keeps no state.
-- Kafka auto-creates topics.
+- **`macro-init`'s first container** creates upstream's Kafka topics.
 
 Services crash-loop until their dependencies are up. That is expected, and
 they settle on their own.
@@ -79,6 +80,7 @@ Setup (one-time):
    admin context. It creates the namespace, the gate secret (prompts for the
    `macro` client secret), and a
    ServiceAccount limited to namespace `macro`, and writes its kubeconfig.
+   Then `ci/make_secrets.py`: private keys, and the Google OAuth client (it prompts).
 3. Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access
    token with read/write), `SYNC_TOKEN` (fine-grained PAT on this repo:
    Contents + Workflows read/write).
@@ -96,7 +98,11 @@ images/build.sh                 # all images; or e.g. images/build.sh services p
 Both use the committed `HEAD`. Commit first, or set `TAG=` explicitly.
 
 Prerequisites (one-time):
-- DNS: `macro.modovolo.com` A → `139.144.165.10` (the ingress IP).
+- DNS: `macro.modovolo.com` and `macro-auth.modovolo.com` A → `139.144.165.10`
+  (the ingress IP).
+- Google Cloud: an Internal OAuth web client, with the Calendar, Gmail and People
+  APIs on and redirect URIs `https://macro-auth.modovolo.com/oauth2/callback` and
+  `https://macro.modovolo.com/auth/oauth2/google/callback`.
 - Keycloak (`ghn.modovolo.com`, realm `workspace`): a confidential client
   `macro` with only the standard flow on (PKCE S256), redirect URI
   `https://macro.modovolo.com/oauth2/callback`, and an Audience mapper adding
@@ -125,7 +131,7 @@ until it is done.
 ## Not working (by design, for a demo)
 
 - Agent sandboxes and "computers": the agent harness wants a Docker socket.
-- Google and Microsoft sign-in: the emulators need browser-reachable ports.
-  Use passwordless email login. Codes also land in Mailpit at `/mailpit/`.
+- Microsoft and email-code sign-in: off. Mail lands in Mailpit, readable with
+  `kubectl -n macro port-forward deploy/mailpit 8025`.
 - Analytics proxy (`/i/*`): not deployed, so requests there get 502, which is harmless.
 - Real email, AI, payments: all stubbed.

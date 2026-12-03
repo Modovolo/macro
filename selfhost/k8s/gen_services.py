@@ -47,8 +47,7 @@ SVC = [
 EXTRA_ENV = {
     "authentication-service": {"POSTHOG_API_KEY": ""},
     "lexical-service": {"PORT": "8096", "SYNC_SERVICE_URL": "http://sync-service:8787"},
-    "sync-service": {"DOCUMENT_PERMISSIONS_SECRET": "local", "DSS_INTERNAL_AUTH_KEY": "local",
-                     "OTEL_EXPORTER_OTLP_ENDPOINT": ""},
+    "sync-service": {"OTEL_EXPORTER_OTLP_ENDPOINT": ""},
 }
 MEM_LIMIT = {"sync-service": "1Gi", "ai-editing-worker": "1Gi", "agent-harness-service": "1Gi",
              "search-processing-service": "1Gi", "lexical-service": "1Gi"}
@@ -79,7 +78,7 @@ def deployment(name, image, command, ports, health):
             f"        - name: {name}", f"          image: {image}"]
     if command:
         out.append("          command: [" + ", ".join(q(c) for c in command) + "]")
-    out.append("          envFrom: [{secretRef: {name: macro-env}}]")
+    out.append("          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]")
     env = EXTRA_ENV.get(name)
     if env:
         out.append("          env:")

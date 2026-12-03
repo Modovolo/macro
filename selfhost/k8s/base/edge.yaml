@@ -115,3 +115,26 @@ spec:
           - path: /oauth2
             pathType: Prefix
             backend: {service: {name: oauth2-proxy, port: {number: 4180}}}
+---
+# FusionAuth's OAuth pages only, never /admin or /api. Not behind the Keycloak gate:
+# it only signs people in, and sends them back to the gated app.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: macro-auth
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [macro-auth.modovolo.com], secretName: macro-auth-tls}]
+  rules:
+    - host: macro-auth.modovolo.com
+      http:
+        paths:
+          - {path: /oauth2, pathType: Prefix, backend: {service: {name: fusionauth, port: {number: 9011}}}}
+          - {path: /css, pathType: Prefix, backend: {service: {name: fusionauth, port: {number: 9011}}}}
+          - {path: /js, pathType: Prefix, backend: {service: {name: fusionauth, port: {number: 9011}}}}
+          - {path: /images, pathType: Prefix, backend: {service: {name: fusionauth, port: {number: 9011}}}}
+          - {path: /fonts, pathType: Prefix, backend: {service: {name: fusionauth, port: {number: 9011}}}}

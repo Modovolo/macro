@@ -33,7 +33,7 @@ spec:
         - name: init
           image: macro-init
           command: ["/usr/local/bin/macro-init.sh"]
-          envFrom: [{secretRef: {name: macro-env}}]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {memory: 1Gi}

@@ -20,6 +20,8 @@ import sys
 
 PUBLIC_HOST = os.environ.get("PUBLIC_HOST", "macro.modovolo.com")
 ORIGIN = f"https://{PUBLIC_HOST}"
+# FusionAuth's sign-in pages, which Google sends the browser back to.
+AUTH_ORIGIN = os.environ.get("AUTH_ORIGIN", "https://macro-auth.modovolo.com")
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEN = os.path.join(HERE, "generated")
 
@@ -41,7 +43,35 @@ ENV_OVERRIDES = {
     "OVERRIDE_LEXICAL_SERVICE_URL": "http://lexical-service:8096",
     # Compose-only bits that make no sense in k8s.
     "COMPOSE_PROJECT_NAME": "macro",
+    "FUSIONAUTH_PUBLIC_URL": AUTH_ORIGIN,
 }
+# Upstream points these at its Gmail emulator; unset, services use real Google.
+ENV_DROP = re.compile(r"OVERRIDE_GMAIL_API_URL|OVERRIDE_GOOGLE_(?!GENERATIVE_AI).*")
+
+# Upstream's values for these are public, so they never reach the cluster: the
+# Secret `macro-private` (ci/make_secrets.py) supplies them. Keys in one group share a value.
+PRIVATE_GROUPS = [
+    ["INTERNAL_API_SECRET_KEY", "INTERNAL_API_KEY", "INTERNAL_AUTH_KEY", "SERVICE_INTERNAL_AUTH_KEY",
+     "AUTHENTICATION_SERVICE_SECRET_KEY", "DOCUMENT_STORAGE_SERVICE_AUTH_KEY", "DSS_INTERNAL_AUTH_KEY",
+     "SYNC_SERVICE_AUTH_KEY"],
+    ["DOCUMENT_PERMISSION_JWT", "DOCUMENT_PERMISSIONS_SECRET"],
+    ["JWT_SECRET_KEY"],
+    ["FUSIONAUTH_API_KEY", "FUSIONAUTH_API_KEY_SECRET_KEY"],
+    ["FUSIONAUTH_CLIENT_SECRET_KEY"],
+    ["FUSIONAUTH_ADMIN_PASSWORD"],
+    ["ACCOUNT_LINK_STATE_SECRET"],
+    ["URL_SIGNING_HMAC"],
+    ["INTERNAL_CALL_SECRET"],
+    ["GITHUB_INSTALLATION_STATE_SECRET"],
+    ["GITHUB_WEBHOOK_SECRET_KEY"],
+    ["CAL_WEBHOOK_SECRET_KEY"],
+    ["STRIPE_WEBHOOK_SECRET_KEY"],
+    ["PIPEDREAM_WEBHOOK_SECRET"],
+    ["CALENDAR_WATCH_TOKEN"],
+]
+PRIVATE_RSA = ("MACRO_API_TOKEN_PRIVATE_SECRET_KEY", "MACRO_API_TOKEN_PUBLIC_KEY")
+PRIVATE_GOOGLE = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET_KEY")
+PRIVATE = {k for g in PRIVATE_GROUPS for k in g} | {*PRIVATE_RSA, *PRIVATE_GOOGLE}
 # Never set OTEL_EXPORTER_OTLP_ENDPOINT, not even to "": the Rust services
 # panic on an empty endpoint (silently, before logging is up). Unset = no traces.
 # Underscore compose names Caddy uses -> k8s Service names (DNS-1035).
@@ -81,6 +111,7 @@ def render_env() -> None:
             k, v = line.split("=", 1)
             env[k] = rewrite(unescape(v))
     env.update(ENV_OVERRIDES)
+    env = {k: v for k, v in env.items() if k not in PRIVATE and not ENV_DROP.fullmatch(k)}
     os.makedirs(os.path.join(HERE, "base/rendered"), exist_ok=True)
     # A generated (hash-suffixed) Secret: `kubectl apply` never deletes keys dropped
     # from a fixed-name Secret's stringData, and a new name also rolls the pods.
@@ -95,9 +126,52 @@ def render_env() -> None:
 
 def render_kickstart() -> None:
     with open(os.path.join(GEN, "kickstart/kickstart.json")) as f:
-        text = rewrite(f.read())
+        doc = json.loads(rewrite(f.read()))
+    secret = "#{{ENV.{}}}".format  # FusionAuth fills these in from its environment
+    doc["apiKeys"][0]["key"] = secret("FUSIONAUTH_API_KEY")
+    seen = set()
+    for req in doc["requests"]:
+        body = req["body"]
+        if "key" in body:
+            body["key"]["secret"] = secret("JWT_SECRET_KEY")
+            seen.add("key")
+        elif "application" in body:
+            body["application"]["oauthConfiguration"]["clientSecret"] = secret("FUSIONAUTH_CLIENT_SECRET_KEY")
+            # This build returns email sign-in codes to the browser, so anyone could
+            # sign in as anyone. Google is the only way in.
+            body["application"]["passwordlessConfiguration"]["enabled"] = False
+            seen.add("application")
+        elif "registration" in body:
+            body["user"]["password"] = secret("FUSIONAUTH_ADMIN_PASSWORD")
+            seen.add("admin")
+        elif "webhook" in body:
+            body["webhook"]["headers"] = {"x-internal-auth-key": secret("INTERNAL_API_SECRET_KEY")}
+            seen.add("webhook")
+        elif "identityProvider" in body:
+            idp = body["identityProvider"]
+            idp["debug"] = False  # debug logs tokens
+            if idp["name"] in ("google", "google_gmail"):
+                idp["oauth2"].update({
+                    "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth?prompt=consent&access_type=offline",
+                    "token_endpoint": "https://oauth2.googleapis.com/token",
+                    "userinfo_endpoint": "https://openidconnect.googleapis.com/v1/userinfo",
+                    "client_id": secret("GOOGLE_CLIENT_ID"),
+                    "client_secret": secret("GOOGLE_CLIENT_SECRET_KEY"),
+                })
+            else:  # an emulator would let people in as its made-up users
+                idp["enabled"] = False
+                # With an issuer, FusionAuth refuses the provider unless the emulator is
+                # already up. macro-init waits for this one to exist.
+                if idp["oauth2"].pop("issuer", None):
+                    idp["oauth2"].update({f"{e}_endpoint": f"https://disabled.invalid/{e}"
+                                          for e in ("authorization", "token", "userinfo")})
+            seen.add(idp["name"])
+    missing = {"key", "application", "admin", "webhook", "google", "google_gmail"} - seen
+    if missing:
+        sys.exit(f"kickstart layout changed: {missing} not found")
     with open(os.path.join(HERE, "base/rendered/kickstart.json"), "w") as f:
-        f.write(text)
+        json.dump(doc, f, indent=2)
+        f.write("\n")
 
 
 def render_caddyfile() -> None:
