@@ -18,9 +18,24 @@ RUN curl -fsSL -o /tmp/just.tgz https://github.com/casey/just/releases/download/
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 ENV RUSTUP_TOOLCHAIN=1.94.0
+# Like upstream's nix shell: a wasm-pack that supports custom `--profile`
+# (>= 0.14), and wasm-bindgen-cli matching Cargo.lock so wasm-pack doesn't
+# download its own. Bump WASM_BINDGEN_VERSION when Cargo.lock's wasm-bindgen moves.
+ARG WASM_PACK_VERSION=0.15.1
+ARG WASM_PACK_SHA256=410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
+ARG WASM_BINDGEN_VERSION=0.2.126
+ARG WASM_BINDGEN_SHA256=064948d58e2d6c0a745216477a639ba696216d6309aaa902939d1b865b1d869d
 RUN rustup target add wasm32-unknown-unknown \
-    && curl -fsSL https://github.com/rustwasm/wasm-pack/releases/download/v0.13.1/wasm-pack-v0.13.1-x86_64-unknown-linux-musl.tar.gz \
-       | tar -xz --strip-components=1 -C /usr/local/bin wasm-pack-v0.13.1-x86_64-unknown-linux-musl/wasm-pack
+    && curl -fsSL -o /tmp/wasm-pack.tgz https://github.com/wasm-bindgen/wasm-pack/releases/download/v${WASM_PACK_VERSION}/wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz \
+    && echo "${WASM_PACK_SHA256}  /tmp/wasm-pack.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/wasm-pack.tgz --strip-components=1 -C /usr/local/bin wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl/wasm-pack \
+    && curl -fsSL -o /tmp/wasm-bindgen.tgz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz \
+    && echo "${WASM_BINDGEN_SHA256}  /tmp/wasm-bindgen.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/wasm-bindgen.tgz --strip-components=1 -C /usr/local/bin \
+       wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen \
+       wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen-test-runner \
+    && rm /tmp/wasm-pack.tgz /tmp/wasm-bindgen.tgz \
+    && wasm-pack --version && wasm-bindgen --version
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile
