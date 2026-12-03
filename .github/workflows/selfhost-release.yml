@@ -40,6 +40,20 @@ jobs:
     outputs:
       sha: ${{ steps.merge.outputs.sha }}
     steps:
+      - name: Check secrets
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          missing=0
+          for s in SYNC_TOKEN DOCKERHUB_USERNAME DOCKERHUB_TOKEN; do
+            if [ -z "${!s}" ]; then
+              echo "::error::repository secret $s is not set (Settings > Secrets and variables > Actions > Repository secrets; not an environment secret)"
+              missing=1
+            fi
+          done
+          exit $missing
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: selfhost
