@@ -19,6 +19,7 @@ on:
       images: {type: string, default: ""}
       force: {type: boolean, default: false}
       deploy: {type: boolean, default: true}
+      tag: {type: string, default: ""}
   workflow_dispatch:
     inputs:
       ref:
@@ -37,6 +38,10 @@ on:
         description: "Deploy after building"
         type: boolean
         default: true
+      tag:
+        description: "Deploy this already-pushed image tag instead of building (e.g. after a manifest-only fix)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -55,6 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
+      build: ${{ steps.plan.outputs.build }}
       sha: ${{ steps.plan.outputs.sha }}
       images: ${{ steps.plan.outputs.images }}
     steps:
@@ -65,8 +71,15 @@ jobs:
       - id: plan
         env:
           INPUT_IMAGES: ${{ inputs.images }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          tag=$(selfhost/k8s/images/tag.sh)
+          if [ -n "$INPUT_TAG" ]; then
+            case $INPUT_TAG in *[!0-9a-z._-]*) echo "::error::bad tag: $INPUT_TAG"; exit 1 ;; esac
+            tag=$INPUT_TAG; build=false
+          else
+            tag=$(selfhost/k8s/images/tag.sh); build=true
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
           images=${INPUT_IMAGES:-services proxy init sync websocket lexical ai-editing opensearch}
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -75,6 +88,7 @@ jobs:
 
   build:
     needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -117,7 +131,8 @@ jobs:
 
   deploy:
     needs: [plan, build]
-    if: inputs.deploy
+    # Runs when build succeeded or was skipped (a `tag` was given).
+    if: ${{ !cancelled() && !failure() && inputs.deploy }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment:
