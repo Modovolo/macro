@@ -39,6 +39,19 @@ echo "deploying tag $TAG"
 kubectl -n $NS delete job macro-init --ignore-not-found --wait=true
 kubectl kustomize --load-restrictor LoadRestrictionsNone overlays/.deploy | kubectl apply -f -
 
+# A StatefulSet never replaces a pod that isn't Ready, so one that crash-loops on
+# an old revision would block its own fix. Delete those; they come back updated.
+for s in $(kubectl -n $NS get statefulset -o jsonpath='{.items[*].metadata.name}'); do
+  gen=$(kubectl -n $NS get statefulset "$s" -o jsonpath='{.metadata.generation}')
+  kubectl -n $NS wait "statefulset/$s" --for=jsonpath='{.status.observedGeneration}'="$gen" --timeout=2m >/dev/null
+  want=$(kubectl -n $NS get statefulset "$s" -o jsonpath='{.status.updateRevision}')
+  kubectl -n $NS get pods -l "app=$s,controller-revision-hash!=$want" \
+    -o jsonpath='{range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' |
+    while read -r pod ready; do
+      [ "$ready" = True ] || kubectl -n $NS delete pod "$pod" --wait=false
+    done
+done
+
 [ "$WAIT" = 1 ] || { echo "watch: kubectl -n $NS get pods -w"; exit 0; }
 
 on_fail() {

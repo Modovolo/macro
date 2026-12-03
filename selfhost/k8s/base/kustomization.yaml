@@ -5,7 +5,7 @@ labels:
   - pairs: {app.kubernetes.io/part-of: macro}
 resources:
   - namespace.yaml
-  - rendered/env-secret.yaml
+  - rendered
   - infra.yaml
   - services.yaml
   - edge.yaml
@@ -22,3 +22,11 @@ configMapGenerator:
       - gmail-seed.yaml=../../../crates/gmail_emulator/seed.example.yaml
       - outlook-seed.yaml=../../../crates/outlook_emulator/seed.example.yaml
       - ca.pem=../../../infra/local/certs/ca.pem
+patches:
+  # Kubernetes injects <SERVICE>_PORT=tcp://... for every Service; apps read those
+  # names as their own settings (FusionAuth dies on PROXY_PORT).
+  - target: {kind: "(Deployment|StatefulSet|Job)"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/enableServiceLinks
+        value: false
