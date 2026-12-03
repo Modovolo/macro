@@ -41,8 +41,9 @@ ENV_OVERRIDES = {
     "OVERRIDE_LEXICAL_SERVICE_URL": "http://lexical-service:8096",
     # Compose-only bits that make no sense in k8s.
     "COMPOSE_PROJECT_NAME": "macro",
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "",
 }
+# Never set OTEL_EXPORTER_OTLP_ENDPOINT, not even to "": the Rust services
+# panic on an empty endpoint (silently, before logging is up). Unset = no traces.
 # Underscore compose names Caddy uses -> k8s Service names (DNS-1035).
 UNDERSCORE_HOST = re.compile(r"\b([a-z0-9]+(?:_[a-z0-9]+)+):(\d+)")
 

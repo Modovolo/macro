@@ -116,12 +116,13 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 768Mi}
             limits: {memory: 1Gi}
+          # No volume over /usr/local/fusionauth/config: unlike a Docker named
+          # volume, an emptyDir isn't seeded from the image and would hide
+          # fusionauth.properties. Settings come from env; state is in fusionauth-db.
           volumeMounts:
             - {name: kickstart, mountPath: /usr/local/fusionauth/kickstart}
-            - {name: config, mountPath: /usr/local/fusionauth/config}
       volumes:
         - {name: kickstart, configMap: {name: fusionauth-kickstart}}
-        - {name: config, emptyDir: {}}
 ---
 apiVersion: v1
 kind: Service
@@ -350,6 +351,9 @@ spec:
         - name: openbao
           image: openbao/openbao:2.7.2
           command: ["/usr/bin/dumb-init", "--", "/bin/sh", "/openbao/config/start.sh"]
+          # start.sh chowns the (root-owned) volume, then drops to the openbao
+          # user with su-exec. It must start as root to do that.
+          securityContext: {runAsUser: 0}
           env: [{name: BAO_ADDR, value: "http://127.0.0.1:8200"}]
           ports: [{containerPort: 8200}]
           resources:
