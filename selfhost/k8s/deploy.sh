@@ -62,6 +62,12 @@ on_fail() {
 }
 trap 'on_fail' ERR
 kubectl -n $NS wait --for=condition=complete job/macro-init --timeout="${JOB_TIMEOUT:-30m}"
+
+# Services that exited while macro-init was still preparing their dependencies are
+# now backing off, possibly past their progress deadline. Start those afresh.
+for d in $(kubectl -n $NS get deploy -o jsonpath='{range .items[?(@.status.unavailableReplicas)]}{.metadata.name}{"\n"}{end}'); do
+  kubectl -n $NS rollout restart "deploy/$d"
+done
 for r in $(kubectl -n $NS get deploy,statefulset -o name); do
   kubectl -n $NS rollout status "$r" --timeout="${ROLLOUT_TIMEOUT:-15m}"
 done

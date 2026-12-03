@@ -17,6 +17,8 @@ configMapGenerator:
     files:
       - local.hcl=../../../infra/local/openbao/local.hcl
       - start.sh=../../../infra/local/openbao/start.sh
+  - name: kafka-topics
+    files: [topics.json=../../../.github/kafka-cluster-topics.json]
   - name: emulator-files
     files:
       - gmail-seed.yaml=../../../crates/gmail_emulator/seed.example.yaml

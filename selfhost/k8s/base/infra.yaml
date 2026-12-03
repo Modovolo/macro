@@ -109,10 +109,27 @@ spec:
             - {name: FUSIONAUTH_APP_URL, value: "http://fusionauth:9011"}
             - {name: SEARCH_TYPE, value: database}
           ports: [{containerPort: 9011}]
+          # Until it's set up, FusionAuth answers everything with a 302, which an
+          # httpGet probe counts as healthy. Only a 200 is ready.
           readinessProbe:
-            httpGet: {path: /api/status, port: 9011}
+            exec:
+              command:
+                - sh
+                - -c
+                - '[ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:9011/api/status)" = 200 ]'
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 30
+          # If its database goes away during first-time setup it gives up for good;
+          # restart it so it tries again.
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - '! curl -s -o /dev/null -w "%{redirect_url}" http://localhost:9011/api/status | grep -q maintenance-mode-failed'
+            periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             requests: {cpu: 100m, memory: 768Mi}
             limits: {memory: 1Gi}

@@ -10,6 +10,25 @@ spec:
     metadata: {labels: {app: macro-init}}
     spec:
       restartPolicy: OnFailure
+      initContainers:
+        # Upstream's `kafka::provision`: services exit if their topics are missing.
+        - name: kafka-topics
+          image: apache/kafka:3.9.1
+          command:
+            - sh
+            - -ec
+            - |
+              topics() { /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 "$@"; }
+              have=$(topics --list)
+              for t in $(grep -o '"[^"]*"' /etc/kafka-topics/topics.json | tr -d '"'); do
+                echo "$have" | grep -qxF "$t" ||
+                  topics --create --if-not-exists --topic "$t" --partitions 6 --replication-factor 1
+              done
+          env: [{name: KAFKA_HEAP_OPTS, value: "-Xmx128m"}]
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts: [{name: kafka-topics, mountPath: /etc/kafka-topics}]
       containers:
         - name: init
           image: macro-init
@@ -18,3 +37,5 @@ spec:
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {memory: 1Gi}
+      volumes:
+        - {name: kafka-topics, configMap: {name: kafka-topics}}
