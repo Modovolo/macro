@@ -301,6 +301,7 @@ kind: Deployment
 metadata: {name: agent-harness-service}
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector: {matchLabels: {app: agent-harness-service}}
   template:
     metadata: {labels: {app: agent-harness-service}}
@@ -318,6 +319,10 @@ spec:
           resources:
             requests: {cpu: 20m, memory: 64Mi}
             limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: state, mountPath: /data/agent-git}
+      volumes:
+        - {name: state, persistentVolumeClaim: {claimName: agent-git-repos}}
 ---
 apiVersion: v1
 kind: Service
@@ -741,6 +746,13 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: {name: sync-state}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: agent-git-repos}
 spec:
   accessModes: [ReadWriteOnce]
   resources: {requests: {storage: 10Gi}}
