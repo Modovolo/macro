@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 NS, NAME, FILE = "macro", "macro-storage", "s3proxy.properties"
 ENV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../generated/local.generated.env")
@@ -55,17 +56,22 @@ if "--new-key" in sys.argv or "jclouds.identity" not in conf:
 def s3(method: str, bucket: str) -> str:
     auth = (f'user = "{conf["jclouds.identity"]}:{conf["jclouds.credential"]}"\n'
             f'aws-sigv4 = "aws:amz:{conf["jclouds.region"]}:s3"\n')
-    how = ["-I"] if method == "HEAD" else ["-X", method]
-    return run("curl", "-sS", "-K", "-", *how, "-o", os.devnull, "-w", "%{http_code}",
+    return run("curl", "-sS", "-K", "-", "-X", method, "-o", os.devnull, "-w", "%{http_code}",
                f"{conf['jclouds.endpoint']}/{bucket}", stdin=auth)
 
 
 for b in buckets:
     name = f"{prefix}-{b}"
-    if s3("HEAD", name) != "200":
+    if s3("GET", name) != "200":
         created = s3("PUT", name)
-        if created != "200" or s3("HEAD", name) != "200":
+        if created != "200":
             sys.exit(f"Linode refused bucket {name} (HTTP {created}): wrong key, or the name is taken. Nothing was saved.")
+        for _ in range(15):  # a new bucket can take a moment to become readable
+            if (read := s3("GET", name)) == "200":
+                break
+            time.sleep(2)
+        else:
+            sys.exit(f"Created bucket {name}, but this key can't read it (HTTP {read}). Nothing was saved.")
         print("created", name)
     conf[alias + b] = name
 

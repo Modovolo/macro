@@ -30,6 +30,10 @@ for group in render.PRIVATE_GROUPS:
     value = next((data[k] for k in group if k in data), None) or secrets.token_hex(32)
     data.update(dict.fromkeys(group, value))
 
+# Not in render.py's groups, where a change rebuilds every image. Services read this
+# Secret after macro-env, so it replaces upstream's public value.
+data.setdefault("LIVEKIT_API_SECRET", secrets.token_hex(32))
+
 private, public = render.PRIVATE_RSA
 if private not in data:
     data[private] = run("openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048")
