@@ -27,7 +27,7 @@ Branches on the fork:
 | `generated/` | Upstream-generated local config (env, Caddyfile, kickstart, portmap), see *Regenerating* |
 | `render.py` | Rewrites `generated/` for k8s: public URLs → `https://macro.modovolo.com`, Caddy → plain HTTP and k8s service names, env → `Secret/macro-env` |
 | `gen_services.py` | Generates `base/services.yaml` (one Deployment + Service per app service) |
-| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `livekit.yaml` (calls), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
+| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
 | `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
 | `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private`. `setup_storage.py`: buckets + `Secret/macro-storage` |
@@ -57,12 +57,6 @@ upload events, so the gateway queues the ones Macro needs.
 
 `ci/setup_storage.py` creates the buckets and saves the key. Re-run it after an
 upgrade that adds a bucket, or with `--new-key` to change the key.
-
-## Calls
-
-`livekit` runs on a node's own network. Browsers need to reach the nodes of the pinned
-pool on UDP 7882 (or TCP 7881). Its secret comes from `ci/make_secrets.py`: run that
-before the first deploy that includes it. Recording and transcription are not set up.
 
 ## Image tags
 

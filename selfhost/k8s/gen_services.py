@@ -46,8 +46,6 @@ SVC = [
 ]
 EXTRA_ENV = {
     "authentication-service": {"POSTHOG_API_KEY": ""},
-    # Also handed to browsers, so it must be the public address.
-    "document-storage-service": {"LIVEKIT_SERVER_URL": "wss://macro.modovolo.com"},
     "lexical-service": {"PORT": "8096", "SYNC_SERVICE_URL": "http://sync-service:8787"},
     "sync-service": {"OTEL_EXPORTER_OTLP_ENDPOINT": ""},
 }

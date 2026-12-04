@@ -9,7 +9,6 @@ resources:
   - infra.yaml
   - storage.yaml
   - services.yaml
-  - livekit.yaml
   - edge.yaml
   - init-job.yaml
 configMapGenerator:

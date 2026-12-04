@@ -100,9 +100,6 @@ spec:
           - path: /
             pathType: Prefix
             backend: {service: {name: proxy, port: {number: 8090}}}
-          - path: /rtc
-            pathType: Prefix
-            backend: {service: {name: livekit, port: {number: 7880}}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -118,25 +115,6 @@ spec:
           - path: /oauth2
             pathType: Prefix
             backend: {service: {name: oauth2-proxy, port: {number: 4180}}}
----
-# LiveKit's admin API. document-storage-service calls it at the address browsers use,
-# without a Keycloak session, so only pods (Calico's range) get in.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: macro-livekit-api
-  annotations:
-    nginx.ingress.kubernetes.io/whitelist-source-range: "10.2.0.0/16"
-spec:
-  ingressClassName: nginx
-  tls: [{hosts: [macro.modovolo.com], secretName: macro-tls}]
-  rules:
-    - host: macro.modovolo.com
-      http:
-        paths:
-          - path: /twirp
-            pathType: Prefix
-            backend: {service: {name: livekit, port: {number: 7880}}}
 ---
 # FusionAuth's OAuth pages only, never /admin or /api. Not behind the Keycloak gate:
 # it only signs people in, and sends them back to the gated app.
