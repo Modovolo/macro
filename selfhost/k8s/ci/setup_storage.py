@@ -56,8 +56,10 @@ if "--new-key" in sys.argv or "jclouds.identity" not in conf:
 def s3(method: str, bucket: str) -> str:
     auth = (f'user = "{conf["jclouds.identity"]}:{conf["jclouds.credential"]}"\n'
             f'aws-sigv4 = "aws:amz:{conf["jclouds.region"]}:s3"\n')
-    return run("curl", "-sS", "-K", "-", "-X", method, "-o", os.devnull, "-w", "%{http_code}",
-               f"{conf['jclouds.endpoint']}/{bucket}", stdin=auth)
+    body, status = run("curl", "-sS", "-K", "-", "-X", method, "-w", "\n%{http_code}",
+                       f"{conf['jclouds.endpoint']}/{bucket}", stdin=auth).rsplit("\n", 1)
+    reason = re.search("<Code>(.*?)</Code>", body)
+    return f"{status} {reason[1]}" if reason else status
 
 
 for b in buckets:
@@ -71,7 +73,8 @@ for b in buckets:
                 break
             time.sleep(2)
         else:
-            sys.exit(f"Created bucket {name}, but this key can't read it (HTTP {read}). Nothing was saved.")
+            sys.exit(f"Created bucket {name}, but this key can't read it (HTTP {read}). "
+                     "AccessDenied means the key has Limited Access on. Nothing was saved.")
         print("created", name)
     conf[alias + b] = name
 
