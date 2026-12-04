@@ -5,7 +5,7 @@ LKE cluster at `https://macro.modovolo.com`, in namespace `macro`, pinned to
 node pool `1068442` (3× 8 GB).
 
 It is demo-grade. LocalStack stands in for AWS **and forgets its queues and KMS
-keys when it restarts** (files and DynamoDB tables are kept, see *File storage*). Microsoft, Stripe and AI models are emulated or stubbed. Sign-in is
+keys when it restarts** (files and DynamoDB tables are kept, see *File storage*). Microsoft and Stripe are emulated or stubbed; AI models are too until real keys are set (see *AI*). Sign-in is
 Google only: this build returns email sign-in codes to the browser
 (`authentication_service/return_passwordless_code`), so FusionAuth refuses them.
 Sign-in and service keys are private (`Secret/macro-private`), but LocalStack
@@ -30,7 +30,7 @@ Branches on the fork:
 | `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `livekit.yaml` (calls), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
 | `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
-| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private`. `setup_storage.py`: buckets + `Secret/macro-storage` |
+| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private` (`--ai`: model keys). `grant_pro.sh`: the Professional role. `setup_storage.py`: buckets + `Secret/macro-storage` |
 
 Request flow: ingress-nginx (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
 router + static web bundle at `/app`) → services.
@@ -63,6 +63,22 @@ upgrade that adds a bucket, or with `--new-key` to change the key.
 `livekit` runs on a node's own network. Browsers need to reach the nodes of the pinned
 pool on UDP 7882 (or TCP 7881). Its secret comes from `ci/make_secrets.py`: run that
 before the first deploy that includes it. Recording and transcription are not set up.
+
+## AI
+
+Chat and in-process agents (`@macro`, agents set to "In Macro", routines) run
+in `agent-harness-service` and need only model keys. Until those are set, Gemini
+calls go to `model-emulator`, which answers with a canned reply, and every other
+provider fails on a placeholder key.
+
+```bash
+ci/make_secrets.py --ai             # prompts for each key (blank keeps it), then restarts the services
+ci/grant_pro.sh you@example.com     # after their first sign-in: unlocks Claude and GPT
+```
+
+A Gemini key also points Gemini back at Google. Free accounts get Gemini only, and
+without Stripe only `ci/grant_pro.sh` makes an account Professional, which
+unlocks the Claude, GPT and other models.
 
 ## Image tags
 
@@ -100,6 +116,7 @@ Setup (one-time):
    ServiceAccount limited to namespace `macro`, and writes its kubeconfig.
    Then `ci/make_secrets.py`: private keys, and the Google OAuth client (it prompts).
    Then `ci/setup_storage.py`: the Linode Object Storage key (it prompts).
+   Then `ci/make_secrets.py --ai`: model provider keys (see *AI*).
 3. Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access
    token with read/write), `SYNC_TOKEN` (fine-grained PAT on this repo:
    Contents + Workflows read/write).
@@ -149,8 +166,10 @@ until it is done.
 
 ## Not working (by design, for a demo)
 
-- Agent sandboxes and "computers": the agent harness wants a Docker socket.
+- Sandboxed agents (`@coder`), "computers" and agent teammates: the agent
+  harness wants a Docker socket (or Daytona, which would need the harness's
+  egress reachable from the internet), and teammates also need PostHog.
 - Microsoft and email-code sign-in: off. Mail lands in Mailpit, readable with
   `kubectl -n macro port-forward deploy/mailpit 8025`.
 - Analytics proxy (`/i/*`): not deployed, so requests there get 502, which is harmless.
-- Real email, AI, payments: all stubbed.
+- Real email and payments: stubbed.
