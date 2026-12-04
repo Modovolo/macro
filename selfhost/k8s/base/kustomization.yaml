@@ -7,12 +7,15 @@ resources:
   - namespace.yaml
   - rendered
   - infra.yaml
+  - storage.yaml
   - services.yaml
   - edge.yaml
   - init-job.yaml
 configMapGenerator:
   - name: fusionauth-kickstart
     files: [kickstart.json=rendered/kickstart.json]
+  - name: aws-gateway
+    files: [nginx.conf=aws-gateway.conf]
   - name: openbao-config
     files:
       - local.hcl=../../../infra/local/openbao/local.hcl

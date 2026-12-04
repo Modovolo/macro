@@ -4,8 +4,8 @@ Runs upstream Macro's **local stack** (`cargo x stack up --no-doppler`) on the
 LKE cluster at `https://macro.modovolo.com`, in namespace `macro`, pinned to
 node pool `1068442` (3× 8 GB).
 
-It is demo-grade. LocalStack stands in for AWS **and loses uploaded files when it
-restarts**. Microsoft, Stripe and AI models are emulated or stubbed. Sign-in is
+It is demo-grade. LocalStack stands in for AWS **and forgets its queues and KMS
+keys when it restarts** (files and DynamoDB tables are kept, see *File storage*). Microsoft, Stripe and AI models are emulated or stubbed. Sign-in is
 Google only: this build returns email sign-in codes to the browser
 (`authentication_service/return_passwordless_code`), so FusionAuth refuses them.
 Sign-in and service keys are private (`Secret/macro-private`), but LocalStack
@@ -27,10 +27,10 @@ Branches on the fork:
 | `generated/` | Upstream-generated local config (env, Caddyfile, kickstart, portmap), see *Regenerating* |
 | `render.py` | Rewrites `generated/` for k8s: public URLs → `https://macro.modovolo.com`, Caddy → plain HTTP and k8s service names, env → `Secret/macro-env` |
 | `gen_services.py` | Generates `base/services.yaml` (one Deployment + Service per app service) |
-| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
+| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
 | `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
-| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private` |
+| `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private`. `setup_storage.py`: buckets + `Secret/macro-storage` |
 
 Request flow: ingress-nginx (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
 router + static web bundle at `/app`) → services.
@@ -43,8 +43,20 @@ Bring-up order is handled by:
   on every LocalStack start, because LocalStack keeps no state.
 - **`macro-init`'s first container** creates upstream's Kafka topics.
 
+- **`aws-gateway`'s `provision` sidecar**: the same, for the DynamoDB tables.
+
 Services crash-loop until their dependencies are up. That is expected, and
 they settle on their own.
+
+## File storage
+
+`aws-gateway` answers at LocalStack's address, `http://localstack:4566`. It sends
+files to Linode Object Storage (through S3Proxy), DynamoDB calls to `dynamodb`
+(on a volume), and the rest to LocalStack (`localstack-core`). Linode sends no
+upload events, so the gateway queues the ones Macro needs.
+
+`ci/setup_storage.py` creates the buckets and saves the key. Re-run it after an
+upgrade that adds a bucket, or with `--new-key` to change the key.
 
 ## Image tags
 

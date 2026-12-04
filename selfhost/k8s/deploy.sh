@@ -24,6 +24,8 @@ kubectl -n $NS get secret macro-oauth2-proxy >/dev/null 2>&1 \
 
 kubectl -n $NS get secret macro-private >/dev/null 2>&1 \
   || { echo "secret $NS/macro-private missing: run ci/make_secrets.py once" >&2; exit 1; }
+kubectl -n $NS get secret macro-storage >/dev/null 2>&1 \
+  || { echo "secret $NS/macro-storage missing: run ci/setup_storage.py once" >&2; exit 1; }
 
 python3 render.py
 python3 gen_services.py

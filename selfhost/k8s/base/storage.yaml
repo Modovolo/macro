@@ -1,0 +1,91 @@
+# File storage. LocalStack keeps no state, so this takes over its address: files go
+# to Linode Object Storage and DynamoDB tables to a volume (see aws-gateway.conf).
+apiVersion: v1
+kind: Service
+metadata: {name: localstack}
+spec:
+  selector: {app: aws-gateway}
+  ports: [{name: edge, port: 4566}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: aws-gateway}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: aws-gateway}}
+  template:
+    metadata: {labels: {app: aws-gateway}}
+    spec:
+      initContainers:
+        # Native sidecar: creates upstream's DynamoDB tables, through the gateway.
+        - name: provision
+          image: macro-init
+          restartPolicy: Always
+          command: ["/usr/local/bin/localstack-provision.sh"]
+          readinessProbe:
+            exec: {command: ["test", "-f", "/tmp/provisioned"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+      containers:
+        - name: gateway
+          image: openresty/openresty:1.27.1.2-alpine
+          ports: [{containerPort: 4566}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 4566}  # S3Proxy's
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /usr/local/openresty/nginx/conf/nginx.conf, subPath: nginx.conf}
+        - name: s3proxy
+          image: andrewgaul/s3proxy:4.3.0
+          # The image's own entrypoint can't set bucket aliases. The -XX flag is its
+          # workaround for CVE-2026-114938.
+          command: [java, "-XX:MaxRAMPercentage=75", "-XX:-UseBASE64Intrinsics", "-DLOG_LEVEL=warn",
+                    -jar, /opt/s3proxy/s3proxy, --properties, /etc/s3proxy/s3proxy.properties]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts: [{name: s3proxy, mountPath: /etc/s3proxy, readOnly: true}]
+      volumes:
+        - {name: conf, configMap: {name: aws-gateway}}
+        - {name: s3proxy, secret: {secretName: macro-storage}}  # ci/setup_storage.py
+---
+apiVersion: v1
+kind: Service
+metadata: {name: dynamodb}
+spec:
+  selector: {app: dynamodb}
+  ports: [{name: http, port: 8000}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: dynamodb}
+spec:
+  serviceName: dynamodb
+  replicas: 1
+  selector: {matchLabels: {app: dynamodb}}
+  template:
+    metadata: {labels: {app: dynamodb}}
+    spec:
+      securityContext: {fsGroup: 1000}
+      containers:
+        - name: dynamodb
+          image: amazon/dynamodb-local:2.6.1
+          args: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-disableTelemetry", "-dbPath", "/data"]
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            tcpSocket: {port: 8000}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
