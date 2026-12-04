@@ -117,6 +117,8 @@ spec:
           image: macro-services
           command: ["/app/out/document_storage_service"]
           envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
+          env:
+            - {name: LIVEKIT_SERVER_URL, value: "wss://macro.modovolo.com"}
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
