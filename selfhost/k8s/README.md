@@ -93,6 +93,7 @@ Setup (one-time):
    `macro` client secret), and a
    ServiceAccount limited to namespace `macro`, and writes its kubeconfig.
    Then `ci/make_secrets.py`: private keys, and the Google OAuth client (it prompts).
+   Then `ci/setup_storage.py`: the Linode Object Storage key (it prompts).
 3. Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access
    token with read/write), `SYNC_TOKEN` (fine-grained PAT on this repo:
    Contents + Workflows read/write).
