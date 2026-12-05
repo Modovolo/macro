@@ -6,6 +6,8 @@ Never overwrites or deletes, so it is safe to re-run:
     /opt/code/localstack/.venv/bin/python - < ci/migrate_storage.py
 """
 import sys
+import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import boto3
@@ -18,6 +20,17 @@ def client(service, host):
                         aws_access_key_id="test", aws_secret_access_key="test",
                         config=Config(s3={"addressing_style": "path"}))
 
+
+# setup_storage.py restarts aws-gateway; until it is ready, `localstack` refuses connections.
+for _ in range(60):
+    try:
+        urllib.request.urlopen("http://localstack:4566/healthz", timeout=5)  # S3Proxy's, through the gateway
+        break
+    except OSError as e:
+        print(f"waiting for aws-gateway: {e}")
+        time.sleep(5)
+else:
+    sys.exit("aws-gateway is not answering at http://localstack:4566; check `kubectl -n macro get pods -l app=aws-gateway`")
 
 old, new = client("s3", "localhost"), client("s3", "localstack")
 old_db, new_db = client("dynamodb", "localhost"), client("dynamodb", "localstack")
