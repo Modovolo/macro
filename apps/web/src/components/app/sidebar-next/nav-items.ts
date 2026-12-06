@@ -33,7 +33,9 @@ import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
+import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
+import PipelinesFillIcon from '@phosphor-fill/tree-structure-fill.svg';
 import type { NavIcon } from './nav-glyph';
 import type { SidebarPrefs } from './use-sidebar-prefs';
 
@@ -205,6 +207,15 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: GitPullRequestFillIcon,
     hotkey: 'v',
     hotkeyToken: TOKENS.sidebar.goTo.reviews,
+  },
+  {
+    id: 'pipelines',
+    label: 'Pipelines',
+    href: '/pipelines',
+    icon: PipelinesIcon,
+    iconActive: PipelinesFillIcon,
+    hotkey: 'p',
+    hotkeyToken: TOKENS.sidebar.goTo.pipelines,
   },
   {
     id: 'activity',

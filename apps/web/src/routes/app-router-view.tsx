@@ -71,6 +71,7 @@ import {
   NotificationsCalendarRouteView,
   NotificationsRouteView,
   PasswordsRouteView,
+  PipelinesRouteView,
   PrDetailRouteView,
   ProjectDetailRouteView,
   ProjectTaskRouteView,
@@ -174,6 +175,7 @@ import {
   notificationsRoute,
   onboardingRoute,
   passwordsRoute,
+  pipelinesSplitRoute,
   prDetailRoute,
   projectDetailRoute,
   projectTaskRoute,
@@ -465,6 +467,10 @@ export function appRouteElements(): JSX.Element {
             component={ReviewsPrDetailRouteView}
           />
         </Route>
+        <Route
+          definition={pipelinesSplitRoute}
+          component={PipelinesRouteView}
+        />
         <Route
           definition={bookingLinksRoute}
           component={BookingLinksRouteView}

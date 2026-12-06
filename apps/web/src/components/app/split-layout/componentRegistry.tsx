@@ -128,6 +128,10 @@ const ReviewsRouteView = lazyNamed(
   () => import('@app/features/reviews-view/route-views'),
   'ReviewsRouteView'
 );
+const PipelinesRouteView = lazyNamed(
+  () => import('@app/features/pipelines/pipelines-view'),
+  'PipelinesRouteView'
+);
 const RoutineCreator = lazyNamed(
   () => import('@app/features/routines/routine-creator'),
   'RoutineCreator'
@@ -353,6 +357,11 @@ registerComponent(
 registerComponent(
   'reviews',
   () => <ReviewsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'pipelines',
+  () => <PipelinesRouteView />,
   () => composableLayout(true)
 );
 registerComponent(

@@ -55,6 +55,7 @@ import type {
   GithubLinkStatusResponse,
   GithubPullRequestMergeabilityRequest,
   GithubPullRequestMergeabilityResponse,
+  GithubWorkflowRuns,
   GmailLinkStatusResponse,
   GtmInviteLink,
   GtmInviteLinkList,
@@ -68,6 +69,7 @@ import type {
   InitOutlookLinkResponse,
   InviteToTeamRequest,
   JoinTeamByInviteLinkResponse,
+  ListGithubWorkflowRunsParams,
   ListGtmInviteLinksParams,
   MacroApiTokenParams,
   MacroApiTokenResponse,
@@ -1523,6 +1525,114 @@ export const verifyEmailLink = async (
     status: res.status,
     headers: res.headers,
   } as verifyEmailLinkResponse;
+};
+
+/**
+ * @summary Lists the latest workflow runs that the current user's GitHub account can read.
+ */
+export type listGithubWorkflowRunsResponse200 = {
+  data: GithubWorkflowRuns;
+  status: 200;
+};
+
+export type listGithubWorkflowRunsResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type listGithubWorkflowRunsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listGithubWorkflowRunsResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type listGithubWorkflowRunsResponse428 = {
+  data: void;
+  status: 428;
+};
+
+export type listGithubWorkflowRunsResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type listGithubWorkflowRunsResponse500 = {
+  data: void;
+  status: 500;
+};
+
+export type listGithubWorkflowRunsResponse502 = {
+  data: void;
+  status: 502;
+};
+
+export type listGithubWorkflowRunsResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type listGithubWorkflowRunsResponseSuccess =
+  listGithubWorkflowRunsResponse200 & {
+    headers: Headers;
+  };
+export type listGithubWorkflowRunsResponseError = (
+  | listGithubWorkflowRunsResponse400
+  | listGithubWorkflowRunsResponse403
+  | listGithubWorkflowRunsResponse404
+  | listGithubWorkflowRunsResponse428
+  | listGithubWorkflowRunsResponse429
+  | listGithubWorkflowRunsResponse500
+  | listGithubWorkflowRunsResponse502
+  | listGithubWorkflowRunsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listGithubWorkflowRunsResponse =
+  | listGithubWorkflowRunsResponseSuccess
+  | listGithubWorkflowRunsResponseError;
+
+export const getListGithubWorkflowRunsUrl = (
+  params: ListGithubWorkflowRunsParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/github/workflow-runs?${stringifiedParams}`
+    : `/github/workflow-runs`;
+};
+
+export const listGithubWorkflowRuns = async (
+  params: ListGithubWorkflowRunsParams,
+  options?: RequestInit
+): Promise<listGithubWorkflowRunsResponse> => {
+  const res = await fetch(getListGithubWorkflowRunsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listGithubWorkflowRunsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listGithubWorkflowRunsResponse;
 };
 
 /**

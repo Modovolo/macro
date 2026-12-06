@@ -6,6 +6,7 @@ pub mod agent_mailboxes;
 pub mod computer_billing;
 pub mod crm_member_access;
 pub mod email_code_signup;
+pub(crate) mod github_workflows;
 pub mod google_identity_links;
 mod internal_cleanup;
 pub mod invite_rewards;

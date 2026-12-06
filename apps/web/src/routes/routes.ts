@@ -807,6 +807,12 @@ export const reviewsSplitRoute = defineRoute({
   search: [reviewsTabSearch.namespace],
 });
 
+export const pipelinesSplitRoute = defineRoute({
+  id: 'view-pipelines',
+  path: 'pipelines',
+  claim: () => ({ namespace: 'component', id: 'pipelines' }),
+});
+
 /** A shareable external chat (any provider) in External's main pane, with no channel or legacy block. */
 export const externalChatRoute = defineRoute({
   info: OPEN_TO_AGENTS,

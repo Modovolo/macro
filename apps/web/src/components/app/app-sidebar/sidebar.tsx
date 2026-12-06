@@ -55,6 +55,7 @@ import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
+import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { crmAccessAllowed } from '@service-storage/crm-access-authority';
 import { cn } from '@ui';
@@ -206,6 +207,14 @@ const SIDEBAR_LINKS = [
     icon: getIconConfig('channel').icon,
     hotkey: 'c',
     hotkeyToken: TOKENS.sidebar.goTo.channels,
+  },
+  {
+    id: 'pipelines',
+    label: 'Pipelines',
+    href: '/pipelines',
+    icon: PipelinesIcon,
+    hotkey: 'p',
+    hotkeyToken: TOKENS.sidebar.goTo.pipelines,
   },
 ] satisfies SidebarItem[];
 

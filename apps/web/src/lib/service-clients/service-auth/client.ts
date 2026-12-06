@@ -32,6 +32,7 @@ import type {
   GithubLinkStatusResponse,
   GithubPullRequestMergeabilityRequest,
   GithubPullRequestMergeabilityResponse,
+  GithubWorkflowRuns,
   GmailLinkStatusResponse,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
@@ -1165,6 +1166,34 @@ export const authServiceClient = {
         }
       )
     ).map((result) => result);
+  },
+
+  async listGithubWorkflowRuns(repository: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ repository });
+    return await fetchWithAuth<
+      GithubWorkflowRuns,
+      GithubReauthenticationErrorCode | 'RATE_LIMITED'
+    >(`${authHost}/github/workflow-runs?${params}`, {
+      method: 'GET',
+      signal,
+      cache: 'no-store',
+      trace: { expectedStatusCodes: [403, 404, 428, 429] },
+      errorResponseHandler: async (response) => {
+        if (response.status === 428) {
+          return {
+            code: 'REAUTHENTICATION_REQUIRED',
+            message: 'Reconnect your GitHub account.',
+          };
+        }
+        if (response.status === 429) {
+          return {
+            code: 'RATE_LIMITED',
+            message: 'GitHub rate limit reached.',
+          };
+        }
+        return statusError(response.status);
+      },
+    });
   },
 
   async checkGithubLinkStatus() {

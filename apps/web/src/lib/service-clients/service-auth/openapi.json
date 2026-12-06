@@ -1110,6 +1110,60 @@
         }
       }
     },
+    "/github/workflow-runs": {
+      "get": {
+        "tags": ["crate::api::github_workflows"],
+        "summary": "Lists the latest workflow runs that the current user's GitHub account can read.",
+        "operationId": "list_github_workflow_runs",
+        "parameters": [
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Repository as owner/name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubWorkflowRuns"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid repository name"
+          },
+          "403": {
+            "description": "The repository is not accessible to the linked account"
+          },
+          "404": {
+            "description": "GitHub account not linked"
+          },
+          "428": {
+            "description": "GitHub account must be reconnected"
+          },
+          "429": {
+            "description": "GitHub rate limit reached"
+          },
+          "500": {
+            "description": "Error reading the GitHub link"
+          },
+          "502": {
+            "description": "GitHub Actions request failed"
+          },
+          "503": {
+            "description": "GitHub is temporarily unavailable"
+          }
+        }
+      }
+    },
     "/github_pull_requests/draft": {
       "post": {
         "tags": ["github_pull_requests"],
@@ -9283,6 +9337,64 @@
           "login": {
             "type": ["string", "null"],
             "description": "The user's GitHub login, when known."
+          }
+        }
+      },
+      "GithubWorkflowRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "run_number",
+          "display_title",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "conclusion": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "display_title": {
+            "type": "string"
+          },
+          "head_branch": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "run_number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "run_started_at": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "type": ["string", "null"]
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "GithubWorkflowRuns": {
+        "type": "object",
+        "required": ["workflow_runs"],
+        "properties": {
+          "workflow_runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GithubWorkflowRun"
+            }
           }
         }
       },

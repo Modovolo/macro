@@ -26,6 +26,7 @@ mod merge;
 mod mobile_welcome_email;
 
 mod github_pull_requests;
+mod github_workflows;
 mod health;
 mod internal;
 mod jwt;
@@ -171,6 +172,10 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
         .nest("/agents", agent_api_keys::router())
         .nest("/codex", codex::router())
         .nest("/github_pull_requests", github_pull_requests::router())
+        .route(
+            "/github/workflow-runs",
+            axum::routing::get(github_workflows::list),
+        )
         .nest(
             "/team",
             teams::inbound::axum_router::teams_router(
