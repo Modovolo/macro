@@ -32,6 +32,7 @@ import type {
   GithubLinkStatusResponse,
   GithubPullRequestMergeabilityRequest,
   GithubPullRequestMergeabilityResponse,
+  GithubWorkflowRepositories,
   GithubWorkflowRuns,
   GmailLinkStatusResponse,
   InitGithubLinkResponse,
@@ -206,6 +207,32 @@ async function getAccessToken(): Promise<string | null> {
 }
 
 export type GithubReauthenticationErrorCode = 'REAUTHENTICATION_REQUIRED';
+type GithubPipelinesErrorCode =
+  | GithubReauthenticationErrorCode
+  | 'RATE_LIMITED';
+
+const githubPipelinesError: ErrorResponseHandler<
+  GithubPipelinesErrorCode
+> = async (response) => {
+  if (response.status === 428) {
+    return {
+      code: 'REAUTHENTICATION_REQUIRED',
+      message: 'Reconnect your GitHub account.',
+    };
+  }
+  if (response.status === 429) {
+    return { code: 'RATE_LIMITED', message: 'GitHub rate limit reached.' };
+  }
+  return statusError(response.status);
+};
+
+const githubPipelinesRequest = (signal: AbortSignal) => ({
+  method: 'GET',
+  signal,
+  cache: 'no-store' as const,
+  trace: { expectedStatusCodes: [403, 404, 428, 429] },
+  errorResponseHandler: githubPipelinesError,
+});
 
 /** The team owner's email domain is a generic provider (e.g. gmail.com),
  *  so auto-join cannot be enabled for it. */
@@ -1168,32 +1195,27 @@ export const authServiceClient = {
     ).map((result) => result);
   },
 
-  async listGithubWorkflowRuns(repository: string, signal: AbortSignal) {
+  async listGithubWorkflowRuns(
+    repository: string,
+    signal: AbortSignal,
+    active = false
+  ) {
     const params = new URLSearchParams({ repository });
+    if (active) params.set('active', 'true');
+    return await fetchWithAuth<GithubWorkflowRuns, GithubPipelinesErrorCode>(
+      `${authHost}/github/workflow-runs?${params}`,
+      githubPipelinesRequest(signal)
+    );
+  },
+
+  async listGithubWorkflowRepositories(page: number, signal: AbortSignal) {
     return await fetchWithAuth<
-      GithubWorkflowRuns,
-      GithubReauthenticationErrorCode | 'RATE_LIMITED'
-    >(`${authHost}/github/workflow-runs?${params}`, {
-      method: 'GET',
-      signal,
-      cache: 'no-store',
-      trace: { expectedStatusCodes: [403, 404, 428, 429] },
-      errorResponseHandler: async (response) => {
-        if (response.status === 428) {
-          return {
-            code: 'REAUTHENTICATION_REQUIRED',
-            message: 'Reconnect your GitHub account.',
-          };
-        }
-        if (response.status === 429) {
-          return {
-            code: 'RATE_LIMITED',
-            message: 'GitHub rate limit reached.',
-          };
-        }
-        return statusError(response.status);
-      },
-    });
+      GithubWorkflowRepositories,
+      GithubPipelinesErrorCode
+    >(
+      `${authHost}/github/repositories?page=${page}`,
+      githubPipelinesRequest(signal)
+    );
   },
 
   async checkGithubLinkStatus() {

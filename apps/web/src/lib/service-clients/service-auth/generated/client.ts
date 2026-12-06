@@ -55,6 +55,7 @@ import type {
   GithubLinkStatusResponse,
   GithubPullRequestMergeabilityRequest,
   GithubPullRequestMergeabilityResponse,
+  GithubWorkflowRepositories,
   GithubWorkflowRuns,
   GmailLinkStatusResponse,
   GtmInviteLink,
@@ -69,6 +70,7 @@ import type {
   InitOutlookLinkResponse,
   InviteToTeamRequest,
   JoinTeamByInviteLinkResponse,
+  ListGithubWorkflowRepositoriesParams,
   ListGithubWorkflowRunsParams,
   ListGtmInviteLinksParams,
   MacroApiTokenParams,
@@ -1525,6 +1527,114 @@ export const verifyEmailLink = async (
     status: res.status,
     headers: res.headers,
   } as verifyEmailLinkResponse;
+};
+
+/**
+ * @summary Lists repositories explicitly accessible to the current user's linked GitHub account.
+ */
+export type listGithubWorkflowRepositoriesResponse200 = {
+  data: GithubWorkflowRepositories;
+  status: 200;
+};
+
+export type listGithubWorkflowRepositoriesResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type listGithubWorkflowRepositoriesResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listGithubWorkflowRepositoriesResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type listGithubWorkflowRepositoriesResponse428 = {
+  data: void;
+  status: 428;
+};
+
+export type listGithubWorkflowRepositoriesResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type listGithubWorkflowRepositoriesResponse500 = {
+  data: void;
+  status: 500;
+};
+
+export type listGithubWorkflowRepositoriesResponse502 = {
+  data: void;
+  status: 502;
+};
+
+export type listGithubWorkflowRepositoriesResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type listGithubWorkflowRepositoriesResponseSuccess =
+  listGithubWorkflowRepositoriesResponse200 & {
+    headers: Headers;
+  };
+export type listGithubWorkflowRepositoriesResponseError = (
+  | listGithubWorkflowRepositoriesResponse400
+  | listGithubWorkflowRepositoriesResponse403
+  | listGithubWorkflowRepositoriesResponse404
+  | listGithubWorkflowRepositoriesResponse428
+  | listGithubWorkflowRepositoriesResponse429
+  | listGithubWorkflowRepositoriesResponse500
+  | listGithubWorkflowRepositoriesResponse502
+  | listGithubWorkflowRepositoriesResponse503
+) & {
+  headers: Headers;
+};
+
+export type listGithubWorkflowRepositoriesResponse =
+  | listGithubWorkflowRepositoriesResponseSuccess
+  | listGithubWorkflowRepositoriesResponseError;
+
+export const getListGithubWorkflowRepositoriesUrl = (
+  params?: ListGithubWorkflowRepositoriesParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/github/repositories?${stringifiedParams}`
+    : `/github/repositories`;
+};
+
+export const listGithubWorkflowRepositories = async (
+  params?: ListGithubWorkflowRepositoriesParams,
+  options?: RequestInit
+): Promise<listGithubWorkflowRepositoriesResponse> => {
+  const res = await fetch(getListGithubWorkflowRepositoriesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listGithubWorkflowRepositoriesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listGithubWorkflowRepositoriesResponse;
 };
 
 /**

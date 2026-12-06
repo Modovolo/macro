@@ -23,9 +23,9 @@ import {
   onMount,
   Show,
 } from 'solid-js';
+import { RepositoryPicker } from './repository-picker';
 
 const MAX_REPOSITORIES = 8;
-const REFRESH_INTERVAL = 45_000;
 const REPOSITORY = /^[a-z0-9-]{1,39}\/[a-z0-9_.-]{1,100}$/i;
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
 const TABS = ['Active', 'Failures', 'History'] as const;
@@ -133,6 +133,7 @@ function Pipelines(props: { userId: string }) {
   );
   const [repoInput, setRepoInput] = createSignal('');
   const [inputError, setInputError] = createSignal('');
+  const [browsing, setBrowsing] = createSignal(false);
   const [tab, setTab] = createSignal<Tab>('Active');
   const [repoFilter, setRepoFilter] = createSignal('');
   const [branchFilter, setBranchFilter] = createSignal('');
@@ -145,36 +146,69 @@ function Pipelines(props: { userId: string }) {
   });
 
   const linked = () => github.isSuccess && github.data.status === 'linked';
-  const queries = useQueries(() => ({
-    queries: repositories().map((repository) =>
-      queryOptions({
-        queryKey: ['pipelines', props.userId, github.data?.userId, repository],
-        queryFn: async ({ signal }) => {
-          const response = await throwOnErr(() =>
-            authServiceClient.listGithubWorkflowRuns(repository, signal)
-          );
-          return response.workflow_runs.map((run) => ({ ...run, repository }));
-        },
-        enabled: linked(),
-        staleTime: REFRESH_INTERVAL,
-        refetchInterval: (query) =>
-          query.state.status === 'error' ? false : REFRESH_INTERVAL,
-        retry: false,
-        gcTime: 0,
-      })
-    ),
-  }));
+  function useRuns(active: boolean) {
+    const interval = active ? 60_000 : 90_000;
+    return useQueries(() => ({
+      queries: repositories().map((repository) =>
+        queryOptions({
+          queryKey: [
+            'pipelines',
+            props.userId,
+            github.data?.userId,
+            repository,
+            active,
+          ],
+          queryFn: async ({ signal }) => {
+            const response = await throwOnErr(() =>
+              authServiceClient.listGithubWorkflowRuns(
+                repository,
+                signal,
+                active
+              )
+            );
+            return response.workflow_runs.map((run) => ({
+              ...run,
+              repository,
+            }));
+          },
+          enabled: linked(),
+          staleTime: interval,
+          refetchInterval: (query) =>
+            query.state.status === 'error' ? false : interval,
+          retry: false,
+          gcTime: 0,
+        })
+      ),
+    }));
+  }
+
+  const activeQueries = useRuns(true);
+  const historyQueries = useRuns(false);
+  const displayedQueries = () =>
+    tab() === 'Active' ? activeQueries : historyQueries;
+  const allQueries = () => [...activeQueries, ...historyQueries];
   usePending('pipelines.github-link', () => github.isLoading);
-  usePending('pipelines.runs', () => queries.some((query) => query.isLoading));
+  usePending('pipelines.active-runs', () =>
+    activeQueries.some((query) => query.isLoading)
+  );
+  usePending('pipelines.history', () =>
+    historyQueries.some((query) => query.isLoading)
+  );
 
   const reconnect = () =>
     github.data?.status === 'reauthentication_required' ||
-    queries.some((query) =>
+    allQueries().some((query) =>
       thrownResultErrorHasCode(query.error, 'REAUTHENTICATION_REQUIRED')
     );
   const unlinked = () =>
     github.data?.status === 'unlinked' ||
-    queries.some((query) => thrownResultErrorHasCode(query.error, 'NOT_FOUND'));
+    allQueries().some((query) =>
+      thrownResultErrorHasCode(query.error, 'NOT_FOUND')
+    );
+  const accessError = (index: number) =>
+    [activeQueries[index]?.error, historyQueries[index]?.error].find((error) =>
+      thrownResultErrorHasCode(error, 'FORBIDDEN')
+    );
   const link = useMutation(() => ({
     mutationFn: () => linkGithubAccount('Could not connect to GitHub.'),
     onSuccess: async (linked) => {
@@ -182,21 +216,25 @@ function Pipelines(props: { userId: string }) {
     },
   }));
 
-  const runs = createMemo(() => {
+  function sortedRuns(queries: typeof activeQueries) {
     if (!linked() || reconnect() || unlinked()) return [];
     return queries
-      .flatMap((query) => (query.isSuccess ? query.data : []))
+      .flatMap((query, index) => (accessError(index) ? [] : (query.data ?? [])))
       .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  }
+
+  const byTab = createMemo(() => {
+    const history = sortedRuns(historyQueries);
+    return {
+      Active: sortedRuns(activeQueries).filter(
+        (run) => run.status !== 'completed' && !run.conclusion
+      ),
+      Failures: history.filter((run) => FAILED.has(runState(run))),
+      History: history.filter(
+        (run) => run.status === 'completed' || run.conclusion
+      ),
+    };
   });
-  const byTab = createMemo(() => ({
-    Active: runs().filter(
-      (run) => run.status !== 'completed' && !run.conclusion
-    ),
-    Failures: runs().filter((run) => FAILED.has(runState(run))),
-    History: runs().filter(
-      (run) => run.status === 'completed' || run.conclusion
-    ),
-  }));
   const visibleRuns = createMemo(() =>
     byTab()[tab()].filter(
       (run) =>
@@ -218,7 +256,7 @@ function Pipelines(props: { userId: string }) {
   async function refresh() {
     const result = await github.refetch();
     if (result.data?.status === 'linked') {
-      await Promise.all(queries.map((query) => query.refetch()));
+      await Promise.all(allQueries().map((query) => query.refetch()));
     }
   }
 
@@ -237,12 +275,17 @@ function Pipelines(props: { userId: string }) {
       setInputError('This repository is already on your dashboard.');
       return;
     }
-    if (repositories().length >= MAX_REPOSITORIES) {
+    addRepositories([repository]);
+    setRepoInput('');
+  }
+
+  function addRepositories(selected: string[]) {
+    const next = [...new Set([...repositories(), ...selected])];
+    if (next.length > MAX_REPOSITORIES) {
       setInputError(`You can watch up to ${MAX_REPOSITORIES} repositories.`);
       return;
     }
-    setRepositories([...repositories(), repository]);
-    setRepoInput('');
+    setRepositories(next);
     setInputError('');
   }
 
@@ -266,7 +309,8 @@ function Pipelines(props: { userId: string }) {
             <Button
               variant="secondary"
               disabled={
-                github.isFetching || queries.some((query) => query.isFetching)
+                github.isFetching ||
+                allQueries().some((query) => query.isFetching)
               }
               onClick={() => fireAndForget(refresh(), 'pipelines-refresh')}
             >
@@ -304,57 +348,127 @@ function Pipelines(props: { userId: string }) {
 
         <Show when={linked() && !reconnect() && !unlinked()}>
           <section class="space-y-3" aria-label="Watched repositories">
-            <form
-              class="flex flex-wrap items-end gap-2"
-              onSubmit={addRepository}
-            >
-              <label class="grid gap-1.5 text-sm font-medium">
-                Watch a repository
-                <input
-                  class={fieldClass}
-                  placeholder="owner/repository"
-                  value={repoInput()}
-                  onInput={(event) => setRepoInput(event.currentTarget.value)}
-                  required
-                />
-              </label>
-              <Button type="submit" variant="secondary">
-                Add
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">Watched repositories</h2>
+              <Button
+                variant="secondary"
+                aria-expanded={browsing()}
+                onClick={() => setBrowsing(!browsing())}
+              >
+                {browsing() ? 'Close repository picker' : 'Add repositories'}
               </Button>
-            </form>
+            </div>
+            <Show when={browsing()}>
+              <RepositoryPicker
+                userId={props.userId}
+                githubUserId={github.data?.userId}
+                watched={repositories()}
+                remaining={MAX_REPOSITORIES - repositories().length}
+                onAdd={addRepositories}
+                onReconnect={() => link.mutate()}
+              />
+              <form
+                class="flex flex-wrap items-end gap-2"
+                onSubmit={addRepository}
+              >
+                <label class="grid gap-1.5 text-sm font-medium">
+                  Add by repository name
+                  <input
+                    class={fieldClass}
+                    placeholder="owner/repository"
+                    value={repoInput()}
+                    onInput={(event) => setRepoInput(event.currentTarget.value)}
+                    required
+                  />
+                </label>
+                <Button type="submit" variant="secondary">
+                  Add
+                </Button>
+              </form>
+            </Show>
             <Show when={inputError()}>
               <p role="alert" class="text-sm text-failure">
                 {inputError()}
               </p>
             </Show>
-            <ul class="flex flex-wrap gap-2">
+            <ul class="grid gap-2 sm:grid-cols-2">
               <For each={repositories()}>
-                {(repository) => (
-                  <li class="flex items-center gap-2 rounded-full border border-edge px-3 py-1 text-xs">
-                    {repository}
-                    <button
-                      type="button"
-                      class="rounded-full px-1 text-ink-muted hover:text-ink"
-                      aria-label={`Remove ${repository}`}
-                      onClick={() => removeRepository(repository)}
-                    >
-                      ×
-                    </button>
-                  </li>
-                )}
+                {(repository, index) => {
+                  const query = () => displayedQueries()[index()];
+                  const denied = () => accessError(index());
+                  const error = () => denied() ?? query()?.error;
+                  const updatedAt = () =>
+                    denied() ? 0 : (query()?.dataUpdatedAt ?? 0);
+                  return (
+                    <li class="flex items-start justify-between gap-3 rounded-md border border-edge px-3 py-2">
+                      <div class="min-w-0 break-all text-sm">
+                        <span class="font-medium">{repository}</span>
+                        <div class="mt-0.5 text-xs text-ink-muted">
+                          <Show
+                            when={error()}
+                            fallback={
+                              <Show
+                                when={updatedAt()}
+                                fallback={
+                                  query()?.isFetching
+                                    ? 'Checking GitHub…'
+                                    : 'Not checked yet'
+                                }
+                              >
+                                {(timestamp) => (
+                                  <time
+                                    datetime={new Date(
+                                      timestamp()
+                                    ).toISOString()}
+                                    title={runDateFormat.format(timestamp())}
+                                  >
+                                    {query()?.isFetching
+                                      ? 'Refreshing · checked '
+                                      : 'Checked '}
+                                    {elapsed(
+                                      new Date(timestamp()).toISOString(),
+                                      now()
+                                    )}{' '}
+                                    ago
+                                  </time>
+                                )}
+                              </Show>
+                            }
+                          >
+                            {(failure) => (
+                              <>
+                                <LoadError error={failure()} />
+                                <Show when={updatedAt()}>
+                                  {(timestamp) => (
+                                    <>
+                                      {' '}
+                                      Showing results last checked{' '}
+                                      {elapsed(
+                                        new Date(timestamp()).toISOString(),
+                                        now()
+                                      )}{' '}
+                                      ago.
+                                    </>
+                                  )}
+                                </Show>
+                              </>
+                            )}
+                          </Show>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        class="shrink-0 rounded-full px-1 text-ink-muted hover:text-ink"
+                        aria-label={`Remove ${repository}`}
+                        onClick={() => removeRepository(repository)}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  );
+                }}
               </For>
             </ul>
-            <For each={repositories()}>
-              {(repository, index) => (
-                <Show when={queries[index()]?.error}>
-                  {(error) => (
-                    <p role="status" class="text-sm text-failure">
-                      {repository}: <LoadError error={error()} />
-                    </p>
-                  )}
-                </Show>
-              )}
-            </For>
           </section>
 
           <Show
@@ -443,9 +557,16 @@ function Pipelines(props: { userId: string }) {
                     each={visibleRuns()}
                     fallback={
                       <li role="status" class="p-4 text-sm text-ink-muted">
-                        {queries.some((query) => query.isLoading)
+                        {displayedQueries().some((query) => query.isLoading)
                           ? 'Loading workflow runs…'
-                          : 'No matching workflow runs.'}
+                          : displayedQueries().some((query) => query.isError) ||
+                              repositories().some((_, index) =>
+                                accessError(index)
+                              )
+                            ? 'No matching runs in available results. Check repository status above.'
+                            : tab() === 'Active'
+                              ? 'No matching active workflow runs.'
+                              : 'No matching workflow runs.'}
                       </li>
                     }
                   >
@@ -454,8 +575,8 @@ function Pipelines(props: { userId: string }) {
                 </ul>
               </div>
               <p class="text-xs text-ink-muted">
-                Latest 50 runs per repository. Select a run to open it in
-                GitHub.
+                {tab() !== 'Active' && 'Latest 50 runs per repository. '}Select
+                a run to open it in GitHub.
               </p>
             </section>
           </Show>

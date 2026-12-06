@@ -1110,6 +1110,62 @@
         }
       }
     },
+    "/github/repositories": {
+      "get": {
+        "tags": ["crate::api::github_workflows"],
+        "summary": "Lists repositories explicitly accessible to the current user's linked GitHub account.",
+        "operationId": "list_github_workflow_repositories",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "GitHub repository page, starting at 1",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubWorkflowRepositories"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page"
+          },
+          "403": {
+            "description": "GitHub refused repository access"
+          },
+          "404": {
+            "description": "GitHub account not linked"
+          },
+          "428": {
+            "description": "GitHub account must be reconnected"
+          },
+          "429": {
+            "description": "GitHub rate limit reached"
+          },
+          "500": {
+            "description": "Error reading the GitHub link"
+          },
+          "502": {
+            "description": "GitHub repository request failed"
+          },
+          "503": {
+            "description": "GitHub is temporarily unavailable"
+          }
+        }
+      }
+    },
     "/github/workflow-runs": {
       "get": {
         "tags": ["crate::api::github_workflows"],
@@ -1123,6 +1179,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "List active runs instead of recent history",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -9337,6 +9402,23 @@
           "login": {
             "type": ["string", "null"],
             "description": "The user's GitHub login, when known."
+          }
+        }
+      },
+      "GithubWorkflowRepositories": {
+        "type": "object",
+        "required": ["repositories"],
+        "properties": {
+          "next_page": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

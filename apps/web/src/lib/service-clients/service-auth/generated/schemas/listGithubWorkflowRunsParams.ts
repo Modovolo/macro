@@ -10,4 +10,8 @@ export type ListGithubWorkflowRunsParams = {
    * Repository as owner/name
    */
   repository: string;
+  /**
+   * List active runs instead of recent history
+   */
+  active?: boolean;
 };

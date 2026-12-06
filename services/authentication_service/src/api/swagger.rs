@@ -102,6 +102,7 @@ use model::user::{
                 link::github::delete_github_link_handler,
                 link::github::check_github_link_status_handler,
                 crate::api::github_workflows::list,
+                crate::api::github_workflows::repositories,
                 link::gmail::init_gmail_link_handler,
                 link::gmail::check_gmail_link_status_handler,
                 link::outlook::init_outlook_link_handler,

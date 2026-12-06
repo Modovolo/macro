@@ -176,6 +176,10 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
             "/github/workflow-runs",
             axum::routing::get(github_workflows::list),
         )
+        .route(
+            "/github/repositories",
+            axum::routing::get(github_workflows::repositories),
+        )
         .nest(
             "/team",
             teams::inbound::axum_router::teams_router(
