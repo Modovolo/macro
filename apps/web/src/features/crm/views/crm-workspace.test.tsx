@@ -452,6 +452,7 @@ it('omits lists when that feature is disabled', () => {
   ).toEqual([
     'Companies',
     'People',
+    'Discord',
     'Sales Tasks',
     'Sales Email',
     'Sales Notes',

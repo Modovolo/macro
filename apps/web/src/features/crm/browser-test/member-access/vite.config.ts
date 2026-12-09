@@ -18,6 +18,14 @@ function workspaceStandIns(): Plugin {
     enforce: 'pre',
     resolveId(source, importer) {
       if (
+        importer?.endsWith('/crm/views/discord-archive.tsx') &&
+        [
+          '@core/util/create',
+          '@app/features/chat/ChatWithAgentButton',
+        ].includes(source)
+      )
+        return `${directory}/discord-stand-ins.ts`;
+      if (
         source.endsWith('componentRegistry') ||
         source.endsWith('internal/BlockLoader') ||
         source.endsWith('internal/BlockEffectRunner')

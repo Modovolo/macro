@@ -19,6 +19,7 @@ import { CrmCreateMenu } from './crm-create-menu';
 const RECORD_ICONS = {
   active: BuildingsIcon,
   people: UsersIcon,
+  discord: getIconConfig('channel').icon,
   tasks: getIconConfig('task').icon,
   email: getIconConfig('email').icon,
   notes: getIconConfig('md').icon,

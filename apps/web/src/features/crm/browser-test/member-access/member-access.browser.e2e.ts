@@ -235,3 +235,68 @@ test('a cold deep link waits for proof and an allowed view survives a transient 
   await expect(page.getByText("You don't have access to CRM")).toHaveCount(0);
   expect(proofs).toBe(3); // Boot plus one bounded retry of the explicit refresh.
 });
+
+test('preview a Discord export, save a month and draft an agent review', async ({
+  page,
+}, info) => {
+  await page.route('**/fixture-authority', (route) =>
+    route.fulfill({
+      headers: {
+        'x-macro-crm-access': '00000000-0000-7000-8000-000000000001:allowed',
+      },
+      body: '{}',
+    })
+  );
+  await openFixture(page, '/');
+  const navigation =
+    info.project.name === 'phone'
+      ? page.getByRole('navigation', { name: 'CRM views' })
+      : page.locator('aside[data-view-sidebar]');
+  await navigation
+    .getByRole('button', { name: 'Discord', exact: true })
+    .click();
+  const author = { id: '42', name: 'Member' };
+  const messages = [
+    {
+      id: '10',
+      timestamp: '2026-01-31T23:59:00Z',
+      author,
+      content: 'Need offline mode',
+    },
+    {
+      id: '11',
+      timestamp: '2026-02-01T07:00:00Z',
+      author,
+      content: 'Need audit logs',
+    },
+  ];
+  await page
+    .getByLabel('Choose a DiscordChatExporter JSON file')
+    .setInputFiles({
+      name: 'channel.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          guild: { id: '1', name: 'Server' },
+          channel: { id: '2', name: 'support' },
+          messages: [...messages, messages[0]],
+        })
+      ),
+    });
+  const january = page.getByRole('article').filter({ hasText: '2026-01' });
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await january.getByRole('button', { name: 'Save document' }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-saved-transcript',
+    /discord.com\/channels\/1\/2\/10/
+  );
+  await expect(page.locator('body')).not.toHaveAttribute(
+    'data-saved-transcript',
+    /audit logs/
+  );
+  await january.getByRole('button', { name: 'Analyze saved document' }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-agent-draft',
+    /^archive-doc: .*CRM/
+  );
+});

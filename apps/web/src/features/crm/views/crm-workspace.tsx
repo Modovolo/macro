@@ -23,6 +23,7 @@ import { SoupViewContextGroup } from '@app/features/next-soup/soup-view/filters-
 import { SoupViewContextSort } from '@app/features/next-soup/soup-view/filters-bar/soup-view-context-sort';
 import { UnifiedFilterDropdown } from '@app/features/next-soup/soup-view/filters-bar/unified-filter-dropdown';
 import { useFilterRefinements } from '@app/features/next-soup/soup-view/filters-bar/use-filter-refinements';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
@@ -42,6 +43,7 @@ import {
   createEffect,
   createSignal,
   type JSX,
+  lazy,
   onCleanup,
   onMount,
   Show,
@@ -82,6 +84,8 @@ import {
   useCurrentTeamQuery,
   useQuickAccessCrmCompaniesQuery,
 } from './use-crm';
+
+const DiscordArchive = lazy(() => import('./discord-archive'));
 
 const CRM_ASIDE_PREFERENCE = 'crm';
 /**
@@ -313,6 +317,7 @@ export function CrmWorkspaceView(props: {
   }>();
   const [importing, setImporting] = createSignal(false);
   const active = () => view.activeTab() ?? 'active';
+  const discordActive = () => active() === 'discord';
   const peopleActive = () => active() === 'people';
   const activityTab = () => {
     const tab = active();
@@ -363,7 +368,10 @@ export function CrmWorkspaceView(props: {
   const activeRecord = () => {
     const id = pipelineId();
     if (id) return pipelineTab(id);
-    return active().startsWith('list:') || peopleActive() || activityTab()
+    return active().startsWith('list:') ||
+      peopleActive() ||
+      discordActive() ||
+      activityTab()
       ? active()
       : 'active';
   };
@@ -376,6 +384,11 @@ export function CrmWorkspaceView(props: {
   const navigate = (id: string) => {
     settings.close();
     if (!listsFlag() && id.startsWith('list:')) id = 'active';
+    if (id === 'discord') {
+      if (id === active()) view.host.record.close();
+      else view.setActiveTab(id);
+      return;
+    }
     if (id !== 'people' && !id.startsWith('list:') && !isCrmActivityTab(id))
       id = 'active';
     if (id === active()) view.host.record.close();
@@ -451,7 +464,11 @@ export function CrmWorkspaceView(props: {
           }}
           leading={<ViewSidebar.Toggle action="expand" presentation="pill" />}
         />
-        <Show when={canAccess() && !pipelineId() && !activityTab()}>
+        <Show
+          when={
+            canAccess() && !pipelineId() && !activityTab() && !discordActive()
+          }
+        >
           <Suspense>
             <MobileFilterDrawer />
           </Suspense>
@@ -459,13 +476,23 @@ export function CrmWorkspaceView(props: {
       </div>
 
       <Show
-        when={canAccess() && !peopleActive() && !pipelineId() && !activityTab()}
+        when={
+          canAccess() &&
+          !peopleActive() &&
+          !pipelineId() &&
+          !activityTab() &&
+          !discordActive()
+        }
       >
         <Suspense>
           <SoupFiltersBar />
         </Suspense>
       </Show>
-      <Show when={canAccess() && !pipelineId() && !activityTab()}>
+      <Show
+        when={
+          canAccess() && !pipelineId() && !activityTab() && !discordActive()
+        }
+      >
         <div class="flex min-w-0 items-center justify-between gap-3">
           <Show when={peopleActive()}>
             <PeopleSearchBar
@@ -636,6 +663,19 @@ export function CrmWorkspaceView(props: {
                     </Show>
                   </Show>
                 </Show>
+                <Show when={discordActive() && canAccess()}>
+                  <ViewShell.Header>
+                    <CrmNavigationControls />
+                    {t('crm.discordArchive')}
+                  </ViewShell.Header>
+                  <Suspense
+                    fallback={
+                      <CrmListSkeleton label={t('crm.discordLoading')} />
+                    }
+                  >
+                    <DiscordArchive />
+                  </Suspense>
+                </Show>
                 <Show when={!pipelineId() && activityTab()} keyed>
                   {(tab) => (
                     <Suspense
@@ -654,7 +694,9 @@ export function CrmWorkspaceView(props: {
                     </Suspense>
                   )}
                 </Show>
-                <Show when={!pipelineId() && !activityTab()}>
+                <Show
+                  when={!pipelineId() && !activityTab() && !discordActive()}
+                >
                   <Show when={!isTouchDevice()}>
                     <ListHeader
                       actionsRef={setHeaderActions}
