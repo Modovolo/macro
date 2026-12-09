@@ -1,4 +1,30 @@
 export default {
+  discordFileLimit:
+    'Choose a JSON file under 10 MiB. Split larger exports by date.',
+  discordNoText: 'No importable text messages in this export.',
+  discordInvalid:
+    'Could not read a DiscordChatExporter server-channel JSON export.',
+  discordSaveFailed:
+    'Could not confirm the save. Check Documents before retrying.',
+  discordChoose: 'Choose a DiscordChatExporter JSON file',
+  discordHelp:
+    'Preview locally, then save a month as a searchable Macro document. Remove private text or secrets before saving. Attachments are not copied.',
+  discordBusy: 'Working…',
+  discordMonthLimit:
+    'This month is too large for one document. Export a shorter date range.',
+  discordSave: 'Save document',
+  discordAnalyze: 'Analyze saved document',
+  discord: 'Discord',
+  discordArchive: 'Discord archive',
+  discordLoading: 'Loading Discord archive',
+  discordSkipped: {
+    one: '{{count}} empty, duplicate or unsupported message skipped.',
+    other: '{{count}} empty, duplicate or unsupported messages skipped.',
+  },
+  discordPreview: {
+    one: 'Preview {{count}} message',
+    other: 'Preview {{count}} messages',
+  },
   accessDenied: "You don't have access to CRM",
   accessDeniedHelp: 'Ask a team admin or owner to restore your access.',
   accessCheckFailed: "Couldn't check your CRM access.",

@@ -14,6 +14,12 @@ export const CRM_RECORDS = [
       return t('crm.people');
     },
   },
+  {
+    id: 'discord',
+    get label() {
+      return t('crm.discord');
+    },
+  },
 ] as const;
 
 /** Workspace feeds scoped to CRM-linked content, rather than one record. */

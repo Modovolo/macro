@@ -14,7 +14,12 @@ import type {
 import { isCrmActivityTab, pipelineIdOfTab } from '../core/navigation';
 
 function recordList(tab: string | undefined): boolean {
-  return !!tab && !isCrmActivityTab(tab) && !pipelineIdOfTab(tab);
+  return (
+    !!tab &&
+    tab !== 'discord' &&
+    !isCrmActivityTab(tab) &&
+    !pipelineIdOfTab(tab)
+  );
 }
 
 /** A local, explicit choice. Shared links and saved filters cannot enable it. */

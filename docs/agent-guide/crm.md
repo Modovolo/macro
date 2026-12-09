@@ -13,7 +13,7 @@ Its **New** menu creates a **Company**, a **Contact**, or a **Pipeline** (Pipeli
 only when pipelines are enabled). The new-pipeline dialog's type menu
 (**Companies**, **Contacts**, **Generic**) shows the same icon, title and
 one-line description rows, with a check on the selected type. The
-**Records** section lists **Companies**, **People**, **Sales Tasks**, **Sales Email**,
+**Records** section lists **Companies**, **People**, **Discord**, **Sales Tasks**, **Sales Email**,
 **Sales Notes**, and **Sales Calls**, in that order; Pipelines and
 Lists follow. Record-detail tabs keep their unprefixed names.
 There are no built-in company views or Board/List layout. Companies and People
@@ -39,6 +39,15 @@ without fetching record details. Contact company prefills use already-loaded
 details. Focus or record changes do not reset an open composer; reopen to use the new
 context. If an embedded record shows a loading error, global task creation still
 targets the selected record until you close its details.
+
+**Customers → Discord** opens the Discord archive page (`/app/companies?s0.crm.tab=discord`).
+Select one DiscordChatExporter server-channel JSON file (up to 10 MiB). Preview
+the text grouped by UTC month; each entry keeps its timestamp, author ID, and
+source link. Save individual months as Markdown documents. **Analyze saved
+document** opens an unsent agent draft with the document attached, asking for
+cited CRM suggestions, decisions, and tasks. No live channels are modified.
+This is a snapshot, not a sync: loading the same export again can create another
+document. Existing documents remain in Drive after leaving the page.
 
 The selected Customers list is stored on the pane as `sN.crm.tab`. People uses
 `people`, activity tabs use `tasks`, `email`, `notes`, or `calls`, a list uses
