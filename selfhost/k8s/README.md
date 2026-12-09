@@ -1,8 +1,8 @@
 # Macro on LKE (demo deploy)
 
 Runs upstream Macro's **local stack** (`cargo x stack up --no-doppler`) on the
-LKE cluster at `https://macro.modovolo.com`, in namespace `macro`, pinned to
-node pool `1068442` (3× 8 GB).
+LKE cluster at `https://macro.modovolo.com`, in namespace `macro`. It is not pinned to
+a node pool.
 
 It is demo-grade. LocalStack stands in for AWS **and forgets its queues and KMS
 keys when it restarts** (files and DynamoDB tables are kept, see *File storage*). Microsoft and Stripe are emulated or stubbed; AI models are too until real keys are set (see *AI*). Sign-in is
@@ -28,7 +28,7 @@ Branches on the fork:
 | `render.py` | Rewrites `generated/` for k8s: public URLs → `https://macro.modovolo.com`, Caddy → plain HTTP and k8s service names, env → `Secret/macro-env` |
 | `gen_services.py` | Generates `base/services.yaml` (one Deployment + Service per app service) |
 | `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `livekit.yaml` (calls), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
-| `overlays/lke/` | Node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
+| `overlays/lke/` | LKE overlay without node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
 | `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private` (`--ai`: model keys). `grant_pro.sh`: the Professional role. `setup_storage.py`: buckets + `Secret/macro-storage` |
 

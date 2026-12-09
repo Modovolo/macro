@@ -125,8 +125,8 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
-            limits: {memory: 512Mi}
+            requests: {cpu: 50m, memory: 576Mi}
+            limits: {memory: 1Gi}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -174,7 +174,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 96Mi}
             limits: {memory: 512Mi}
 ---
 apiVersion: apps/v1
@@ -192,7 +192,7 @@ spec:
           command: ["/app/out/pubsub_workers"]
           envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 150m, memory: 384Mi}
             limits: {memory: 512Mi}
 ---
 apiVersion: v1
@@ -223,7 +223,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 80m, memory: 128Mi}
             limits: {memory: 512Mi}
 ---
 apiVersion: v1
@@ -254,7 +254,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 96Mi}
             limits: {memory: 512Mi}
 ---
 apiVersion: v1
@@ -285,7 +285,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 192Mi}
             limits: {memory: 1Gi}
 ---
 apiVersion: v1
@@ -319,7 +319,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 320Mi}
             limits: {memory: 1Gi}
           volumeMounts:
             - {name: state, mountPath: /data/agent-git}
@@ -643,8 +643,8 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
-            limits: {memory: 1Gi}
+            requests: {cpu: 20m, memory: 1Gi}
+            limits: {memory: 1536Mi}
           volumeMounts:
             - {name: state, mountPath: /app/.wrangler/state}
       volumes:
@@ -710,7 +710,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 128Mi}
             limits: {memory: 1Gi}
 ---
 apiVersion: v1
@@ -740,8 +740,8 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            requests: {cpu: 20m, memory: 64Mi}
-            limits: {memory: 1Gi}
+            requests: {cpu: 50m, memory: 1Gi}
+            limits: {memory: 1536Mi}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

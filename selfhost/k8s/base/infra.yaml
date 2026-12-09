@@ -31,7 +31,7 @@ spec:
             exec: {command: ["pg_isready", "-U", "user"]}
             periodSeconds: 5
           resources:
-            requests: {cpu: 250m, memory: 512Mi}
+            requests: {cpu: 250m, memory: 1Gi}
             limits: {memory: 4Gi}
           volumeMounts: [{name: data, mountPath: /var/lib/postgresql}]
   volumeClaimTemplates:
@@ -271,7 +271,7 @@ spec:
             periodSeconds: 10
             failureThreshold: 30
           resources:
-            requests: {cpu: 200m, memory: 1Gi}
+            requests: {cpu: 200m, memory: 1280Mi}
             limits: {memory: 1536Mi}
           volumeMounts: [{name: data, mountPath: /usr/share/opensearch/data}]
   volumeClaimTemplates:

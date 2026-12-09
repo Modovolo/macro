@@ -51,8 +51,17 @@ EXTRA_ENV = {
     "lexical-service": {"PORT": "8096", "SYNC_SERVICE_URL": "http://sync-service:8787"},
     "sync-service": {"OTEL_EXPORTER_OTLP_ENDPOINT": ""},
 }
-MEM_LIMIT = {"sync-service": "1Gi", "ai-editing-worker": "1Gi", "agent-harness-service": "1Gi",
-             "search-processing-service": "1Gi", "lexical-service": "1Gi"}
+# Sized from `kubectl top` (Dec 2026): request ~= observed use + 20%, limit well above peak.
+MEM_LIMIT = {"sync-service": "1536Mi", "ai-editing-worker": "1536Mi", "agent-harness-service": "1Gi",
+             "search-processing-service": "1Gi", "lexical-service": "1Gi", "document-storage-service": "1Gi"}
+DEFAULT_REQ = ("20m", "64Mi")
+REQUESTS = {  # name: (cpu, memory); everything else gets 20m/64Mi
+    "ai-editing-worker": ("50m", "1Gi"), "sync-service": ("20m", "1Gi"),
+    "document-storage-service": ("50m", "576Mi"), "email-pubsub-workers": ("150m", "384Mi"),
+    "agent-harness-service": ("20m", "320Mi"), "search-processing-service": ("20m", "192Mi"),
+    "calendar-service": ("80m", "128Mi"), "lexical-service": ("20m", "128Mi"),
+    "email-service": ("20m", "96Mi"), "notification-service": ("20m", "96Mi"),
+}
 EMULATOR_FILES = {"gmail-emulator", "outlook-emulator"}
 # Services with their own disk: name -> (claim, mount path). ReadWriteOnce, so
 # these are replaced rather than rolled.
@@ -92,7 +101,7 @@ def deployment(name, image, command, ports, health):
                  else f"httpGet: {{path: {health}, port: {ports[0]}}}")
         out += ["          readinessProbe:", f"            {probe}",
                 "            periodSeconds: 10", "            failureThreshold: 6"]
-    out += ["          resources:", "            requests: {cpu: 20m, memory: 64Mi}",
+    out += ["          resources:", f"            requests: {{cpu: {REQUESTS.get(name, DEFAULT_REQ)[0]}, memory: {REQUESTS.get(name, DEFAULT_REQ)[1]}}}",
             f"            limits: {{memory: {MEM_LIMIT.get(name, '512Mi')}}}"]
     mounts, vols = [], []
     if name in EMULATOR_FILES:
