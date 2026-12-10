@@ -128,6 +128,10 @@ const ReviewsRouteView = lazyNamed(
   () => import('@app/features/reviews-view/route-views'),
   'ReviewsRouteView'
 );
+const DiscordArchiveRouteView = lazyNamed(
+  () => import('@app/features/discord-archive/discord-archive'),
+  'DiscordArchiveRouteView'
+);
 const PipelinesRouteView = lazyNamed(
   () => import('@app/features/pipelines/pipelines-view'),
   'PipelinesRouteView'
@@ -357,6 +361,11 @@ registerComponent(
 registerComponent(
   'reviews',
   () => <ReviewsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'discord-archive',
+  () => <DiscordArchiveRouteView />,
   () => composableLayout(true)
 );
 registerComponent(

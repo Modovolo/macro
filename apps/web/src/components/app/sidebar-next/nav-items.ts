@@ -2,6 +2,7 @@ import { EXTERNAL_VIEW_PATH, LIST_VIEW_PATHS } from '@app/constants/list-views';
 import { calendarPath } from '@app/features/calendar-view/calendar-url';
 import { t } from '@app/lib/i18n';
 import type { SidebarItem } from '@components/app/app-sidebar/sidebar';
+import { getIconConfig } from '@core/component/EntityIcon';
 import { TOKENS } from '@core/hotkey/tokens';
 import BellFillIcon from '@icon/system/fill/bell-fill.svg';
 import BuildingsFillIcon from '@icon/system/fill/buildings-fill.svg';
@@ -207,6 +208,17 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: GitPullRequestFillIcon,
     hotkey: 'v',
     hotkeyToken: TOKENS.sidebar.goTo.reviews,
+  },
+  {
+    id: 'discord-archive',
+    get label() {
+      return t('crm.discordArchive');
+    },
+    href: '/discord-archive',
+    icon: getIconConfig('channel').icon,
+    iconActive: ChatsCircleFillIcon,
+    hotkey: 'j',
+    hotkeyToken: TOKENS.sidebar.goTo.discordArchive,
   },
   {
     id: 'pipelines',

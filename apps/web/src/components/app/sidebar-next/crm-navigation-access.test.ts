@@ -43,6 +43,12 @@ it('reactively removes CRM from desktop navigation and the phone dock for a deni
     expect(mobile().some((item) => item.id === 'companies')).toBe(true);
     setAllowed(false);
     expect(
+      customizableNavItems(gates()).some(
+        (item) => item.id === 'discord-archive'
+      )
+    ).toBe(true);
+    expect(mobile().some((item) => item.id === 'discord-archive')).toBe(true);
+    expect(
       customizableNavItems(gates()).some((item) => item.id === 'companies')
     ).toBe(false);
     expect(mobile().some((item) => item.id === 'companies')).toBe(false);

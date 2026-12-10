@@ -85,7 +85,9 @@ import {
   useQuickAccessCrmCompaniesQuery,
 } from './use-crm';
 
-const DiscordArchive = lazy(() => import('./discord-archive'));
+const DiscordArchive = lazy(
+  () => import('@app/features/discord-archive/discord-archive')
+);
 
 const CRM_ASIDE_PREFERENCE = 'crm';
 /**

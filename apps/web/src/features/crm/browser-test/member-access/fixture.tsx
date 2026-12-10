@@ -8,6 +8,7 @@ import { QueryClientProvider } from '@tanstack/solid-query';
 import { Button } from '@ui';
 import { createSignal, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
+import ArchiveView from '../../../discord-archive/archive-view';
 import { CrmWorkspaceView } from '../../views/crm-workspace';
 import { CrmEmptyState } from '../../views/empty-state';
 import {
@@ -58,16 +59,18 @@ function Fixture() {
         {recordDisposals()}
       </output>
       <div class="flex min-h-0 flex-1">
-        <CrmWorkspaceView>
-          {() => (
-            <Show when={!params.has('no-team')} fallback={<CrmEmptyState />}>
-              <div class="p-6 pt-[max(1.5rem,var(--mobile-content-inset-top,0px))]">
-                <h1 class="text-xl font-semibold">Company records</h1>
-                <p>Private record content</p>
-              </div>
-            </Show>
-          )}
-        </CrmWorkspaceView>
+        <Show when={!params.has('discord')} fallback={<ArchiveView />}>
+          <CrmWorkspaceView>
+            {() => (
+              <Show when={!params.has('no-team')} fallback={<CrmEmptyState />}>
+                <div class="p-6 pt-[max(1.5rem,var(--mobile-content-inset-top,0px))]">
+                  <h1 class="text-xl font-semibold">Company records</h1>
+                  <p>Private record content</p>
+                </div>
+              </Show>
+            )}
+          </CrmWorkspaceView>
+        </Show>
       </div>
     </main>
   );

@@ -127,6 +127,14 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     iconActive: BuildingsFillIcon,
   },
   {
+    id: 'discord-archive',
+    get label() {
+      return t('crm.discordArchive');
+    },
+    icon: ChatsCircleIcon,
+    iconActive: ChatsCircleFillIcon,
+  },
+  {
     id: 'reviews',
     get label() {
       return t('nav.reviews');

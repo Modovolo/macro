@@ -807,6 +807,12 @@ export const reviewsSplitRoute = defineRoute({
   search: [reviewsTabSearch.namespace],
 });
 
+export const discordArchiveSplitRoute = defineRoute({
+  id: 'view-discord-archive',
+  path: 'discord-archive',
+  claim: () => ({ namespace: 'component', id: 'discord-archive' }),
+});
+
 export const pipelinesSplitRoute = defineRoute({
   id: 'view-pipelines',
   path: 'pipelines',

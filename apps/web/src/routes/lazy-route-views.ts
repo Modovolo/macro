@@ -131,6 +131,10 @@ export const ReviewsPrDetailRouteView = lazyNamed(
   () => import('@app/features/reviews-view/components/ReviewsPrDetail'),
   'ReviewsPrDetailRouteView'
 );
+export const DiscordArchiveRouteView = lazyNamed(
+  () => import('@app/features/discord-archive/discord-archive'),
+  'DiscordArchiveRouteView'
+);
 export const PipelinesRouteView = lazyNamed(
   () => import('@app/features/pipelines/pipelines-view'),
   'PipelinesRouteView'

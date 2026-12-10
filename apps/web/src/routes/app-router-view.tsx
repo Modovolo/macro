@@ -54,6 +54,7 @@ import {
   ChannelDetailRouteView,
   ChannelsRouteView,
   CompaniesRouteView,
+  DiscordArchiveRouteView,
   DriveCallRouteView,
   DriveDetailView,
   DriveRouteView,
@@ -139,6 +140,7 @@ import {
   crmRetiredDatabaseRoute,
   crmRetiredRecordDatabasesRoute,
   debugRoutes,
+  discordArchiveSplitRoute,
   driveCallRoute,
   driveFolderDocumentRoute,
   driveFolderRoute,
@@ -467,6 +469,10 @@ export function appRouteElements(): JSX.Element {
             component={ReviewsPrDetailRouteView}
           />
         </Route>
+        <Route
+          definition={discordArchiveSplitRoute}
+          component={DiscordArchiveRouteView}
+        />
         <Route
           definition={pipelinesSplitRoute}
           component={PipelinesRouteView}

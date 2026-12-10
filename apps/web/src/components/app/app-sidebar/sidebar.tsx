@@ -209,6 +209,16 @@ const SIDEBAR_LINKS = [
     hotkeyToken: TOKENS.sidebar.goTo.channels,
   },
   {
+    id: 'discord-archive',
+    get label() {
+      return t('crm.discordArchive');
+    },
+    href: '/discord-archive',
+    icon: getIconConfig('channel').icon,
+    hotkey: 'j',
+    hotkeyToken: TOKENS.sidebar.goTo.discordArchive,
+  },
+  {
     id: 'pipelines',
     label: 'Pipelines',
     href: '/pipelines',

@@ -144,6 +144,7 @@ export const TOKENS = {
       channels: 'sidebar.goTo.channels',
       calls: 'sidebar.goTo.calls',
       reviews: 'sidebar.goTo.reviews',
+      discordArchive: 'sidebar.goTo.discordArchive',
       pipelines: 'sidebar.goTo.pipelines',
       external: 'sidebar.goTo.external',
       companies: 'sidebar.goTo.companies',

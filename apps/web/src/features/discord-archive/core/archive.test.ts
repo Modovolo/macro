@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { parseDiscordArchive } from './discord-archive';
+import { parseDiscordArchive } from './archive';
 
 it('keeps message bodies literal, groups offsets by UTC and preserves cross-channel citations', () => {
   const message = {

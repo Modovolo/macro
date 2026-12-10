@@ -238,7 +238,7 @@ test('a cold deep link waits for proof and an allowed view survives a transient 
 
 test('preview a Discord export, save a month and draft an agent review', async ({
   page,
-}, info) => {
+}) => {
   await page.route('**/fixture-authority', (route) =>
     route.fulfill({
       headers: {
@@ -247,14 +247,11 @@ test('preview a Discord export, save a month and draft an agent review', async (
       body: '{}',
     })
   );
-  await openFixture(page, '/');
-  const navigation =
-    info.project.name === 'phone'
-      ? page.getByRole('navigation', { name: 'CRM views' })
-      : page.locator('aside[data-view-sidebar]');
-  await navigation
-    .getByRole('button', { name: 'Discord', exact: true })
-    .click();
+  test.setTimeout(90_000);
+  await page.goto('/?discord');
+  await expect(
+    page.getByLabel('Choose a DiscordChatExporter JSON file')
+  ).toBeVisible({ timeout: 60_000 });
   const author = { id: '42', name: 'Member' };
   const messages = [
     {
@@ -294,9 +291,19 @@ test('preview a Discord export, save a month and draft an agent review', async (
     'data-saved-transcript',
     /audit logs/
   );
-  await january.getByRole('button', { name: 'Analyze saved document' }).click();
+  await january.getByRole('button', { name: 'Enrich a customer' }).click();
   await expect(page.locator('body')).toHaveAttribute(
     'data-agent-draft',
     /^archive-doc: .*CRM/
+  );
+  await january.getByRole('button', { name: 'Summarize decisions' }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-agent-draft',
+    /Summarize the decisions/
+  );
+  await january.getByRole('button', { name: 'Find follow-ups' }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-agent-draft',
+    /Find outstanding follow-ups/
   );
 });

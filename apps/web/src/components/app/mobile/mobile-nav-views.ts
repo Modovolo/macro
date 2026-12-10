@@ -20,6 +20,7 @@ export const MOBILE_NAV_VIEW_IDS = [
   'external',
   'calls',
   'companies',
+  'discord-archive',
   'settings',
 ] as const;
 

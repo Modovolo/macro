@@ -13,6 +13,12 @@ export default {
   discordMonthLimit:
     'This month is too large for one document. Export a shorter date range.',
   discordSave: 'Save document',
+  discordEnrich: 'Enrich a customer',
+  discordDecisions: 'Summarize decisions',
+  discordFollowups: 'Find follow-ups',
+  discordOpen: 'Open Discord Archive',
+  discordShortcutHelp:
+    'Import chat history and turn it into customer insights, decisions or follow-ups.',
   discordAnalyze: 'Analyze saved document',
   discord: 'Discord',
   discordArchive: 'Discord archive',

@@ -40,14 +40,18 @@ details. Focus or record changes do not reset an open composer; reopen to use th
 context. If an embedded record shows a loading error, global task creation still
 targets the selected record until you close its details.
 
-**Customers → Discord** opens the Discord archive page (`/app/companies?s0.crm.tab=discord`).
-Select one DiscordChatExporter server-channel JSON file (up to 10 MiB). Preview
-the text grouped by UTC month; each entry keeps its timestamp, author ID, and
-source link. Save individual months as Markdown documents. **Analyze saved
-document** opens an unsent agent draft with the document attached, asking for
-cited CRM suggestions, decisions, and tasks. No live channels are modified.
-This is a snapshot, not a sync: loading the same export again can create another
-document. Existing documents remain in Drive after leaving the page.
+**Customers → Discord** is a shortcut to the standalone **Discord Archive** page.
+Old links (`/app/companies?s0.crm.tab=discord`) still open the shortcut. Discord
+Archive is also in the main sidebar at `/app/discord-archive`, independently of
+CRM access. Select one DiscordChatExporter server-channel JSON file (up to
+10 MiB), preview its text grouped by UTC month, and save selected months as
+Markdown documents. Each message retains its date, author ID and source link.
+Saved months offer **Enrich a customer**, **Summarize decisions**, and
+**Find follow-ups**, opening unsent agent drafts with the document attached.
+Customer suggestions flag uncertain identities and ask before writing changes.
+No native channels are created and attachments are not copied. This is a
+snapshot, not a sync: reimporting can create another document. Saved documents
+remain in Drive after leaving the page.
 
 The selected Customers list is stored on the pane as `sN.crm.tab`. People uses
 `people`, activity tabs use `tasks`, `email`, `notes`, or `calls`, a list uses

@@ -18,7 +18,7 @@ function workspaceStandIns(): Plugin {
     enforce: 'pre',
     resolveId(source, importer) {
       if (
-        importer?.endsWith('/crm/views/discord-archive.tsx') &&
+        importer?.endsWith('/discord-archive/archive-view.tsx') &&
         [
           '@core/util/create',
           '@app/features/chat/ChatWithAgentButton',
