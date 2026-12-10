@@ -1,0 +1,40 @@
+# TLS certificate for macro.modovolo.com and macro-auth.modovolo.com, served by the Envoy Gateway listener "macro / macro-auth"
+# (~/repos/gateway-deploy) through the ReferenceGrant in gateway.yaml.
+# Issued and renewed by cert-manager (ClusterIssuer letsencrypt-prod, HTTP-01
+# via the Gateway). Before 2026-12-10 the nginx Ingress's cert-manager
+# annotation generated this object; it is now standalone, with the same spec,
+# so adopting it did not re-issue the certificate.
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: macro-tls
+  namespace: macro
+spec:
+  secretName: macro-tls
+  dnsNames:
+    - macro.modovolo.com
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  usages:
+    - digital signature
+    - key encipherment
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: macro-auth-tls
+  namespace: macro
+spec:
+  secretName: macro-auth-tls
+  dnsNames:
+    - macro-auth.modovolo.com
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  usages:
+    - digital signature
+    - key encipherment

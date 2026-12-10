@@ -19,10 +19,8 @@ if command -v docker >/dev/null; then
       || { echo "missing image $REG/macro-$i:$TAG (build it first)" >&2; exit 1; }
   done
 fi
-kubectl -n $NS get secret macro-oauth2-proxy >/dev/null 2>&1 \
-  || { echo "secret $NS/macro-oauth2-proxy missing: run ci/bootstrap.sh once" >&2; exit 1; }
 kubectl -n $NS get secret macro-oidc >/dev/null 2>&1 \
-  || { echo "secret $NS/macro-oidc missing: see the header of base/gateway.yaml" >&2; exit 1; }
+  || { echo "secret $NS/macro-oidc missing: run ci/bootstrap.sh once" >&2; exit 1; }
 
 kubectl -n $NS get secret macro-private >/dev/null 2>&1 \
   || { echo "secret $NS/macro-private missing: run ci/make_secrets.py once" >&2; exit 1; }
