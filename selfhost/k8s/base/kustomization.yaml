@@ -12,6 +12,7 @@ resources:
   - livekit.yaml
   - edge.yaml
   - gateway.yaml
+  - certificates.yaml
   - init-job.yaml
 configMapGenerator:
   - name: fusionauth-kickstart

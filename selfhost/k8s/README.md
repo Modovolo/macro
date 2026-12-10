@@ -10,7 +10,7 @@ Google only: this build returns email sign-in codes to the browser
 (`authentication_service/return_passwordless_code`), so FusionAuth refuses them.
 Sign-in and service keys are private (`Secret/macro-private`), but LocalStack
 accepts anyone. **That is why the whole host sits behind the Keycloak gate
-(oauth2-proxy)**. Never remove it. Only call links (`/dss/call/join/<token>`) skip it.
+(Envoy OIDC, `SecurityPolicy macro-login` in `base/gateway.yaml`)**. Never remove it. Only call links (`/dss/call/join/<token>`) skip it.
 
 ## Layout
 
@@ -27,12 +27,12 @@ Branches on the fork:
 | `generated/` | Upstream-generated local config (env, Caddyfile, kickstart, portmap), see *Regenerating* |
 | `render.py` | Rewrites `generated/` for k8s: public URLs → `https://macro.modovolo.com`, Caddy → plain HTTP and k8s service names, env → `Secret/macro-env` |
 | `gen_services.py` | Generates `base/services.yaml` (one Deployment + Service per app service) |
-| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `livekit.yaml` (calls), `services.yaml`, `edge.yaml` (Caddy, oauth2-proxy, Ingress), `init-job.yaml` |
+| `base/` | Kustomize base: `infra.yaml` (Postgres, FusionAuth, Redis, Kafka, OpenSearch, LocalStack, Mailpit, OpenBao), `storage.yaml` (file storage), `livekit.yaml` (calls), `services.yaml`, `edge.yaml` (Caddy), `gateway.yaml` (Gateway API routes + Keycloak gate), `certificates.yaml` (TLS), `init-job.yaml` |
 | `overlays/lke/` | LKE overlay without node pinning. Image tags are set per deploy (`overlays/.deploy`, gitignored) |
 | `images/` | Dockerfiles, `build.sh` (build + push `docker.io/jmarji/macro-*:<tag>`), `tag.sh` |
 | `ci/` | `bootstrap.sh` + `deployer-rbac.yaml`: one-time cluster setup for CI. `make_secrets.py`: `Secret/macro-private` (`--ai`: model keys). `grant_pro.sh`: the Professional role. `setup_storage.py`: buckets + `Secret/macro-storage` |
 
-Request flow: ingress-nginx (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
+Request flow: Envoy Gateway (TLS, Keycloak gate) → `proxy` (Caddy: upstream's
 router + static web bundle at `/app`) → services.
 
 Bring-up order is handled by:
@@ -135,14 +135,14 @@ Both use the committed `HEAD`. Commit first, or set `TAG=` explicitly.
 
 Prerequisites (one-time):
 - DNS: `macro.modovolo.com` and `macro-auth.modovolo.com` A → `139.144.165.10`
-  (the ingress IP).
+  (the Envoy Gateway's NodeBalancer).
 - Google Cloud: an Internal OAuth web client, with the Calendar, Gmail and People
   APIs on and redirect URIs `https://macro-auth.modovolo.com/oauth2/callback` and
   `https://macro.modovolo.com/auth/oauth2/google/callback`.
 - Keycloak (`ghn.modovolo.com`, realm `workspace`): a confidential client
   `macro` with only the standard flow on (PKCE S256), redirect URI
   `https://macro.modovolo.com/oauth2/callback`, and an Audience mapper adding
-  `macro` to its tokens (oauth2-proxy rejects tokens without it).
+  `macro` to its tokens.
   `ci/bootstrap.sh` asks for its secret.
 
 ## Regenerating `generated/`

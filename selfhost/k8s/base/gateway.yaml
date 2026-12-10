@@ -2,20 +2,13 @@
 # with login enforced by Envoy (OIDC against Keycloak, realm workspace,
 # client "macro").
 #
-# This replaces the Ingresses in edge.yaml and oauth2-proxy. Both stay
-# deployed for now: the Ingresses because cert-manager issues macro-tls and
-# macro-auth-tls through them, and oauth2-proxy so that removing the Gateway
-# listeners (the rollback) falls back to nginx + oauth2-proxy unchanged.
+# Before 2026-12-10 this was nginx Ingresses + oauth2-proxy.
 #
 # Traffic arrives through the HTTPS listeners "macro" and "macro-auth" on
 # Gateway gateway/public (~/repos/gateway-deploy).
 #
-# Needs Secret macro/macro-oidc (key client-secret), the Keycloak client
-# secret. It is not in git. Create it from oauth2-proxy's copy:
-#   kubectl -n macro get secret macro-oauth2-proxy -o json \
-#     | jq '{apiVersion:"v1",kind:"Secret",metadata:{name:"macro-oidc",namespace:"macro"},
-#            type:"Opaque",data:{"client-secret":.data.OAUTH2_PROXY_CLIENT_SECRET}}' \
-#     | kubectl apply -f -
+# Needs Secret macro/macro-oidc (key client-secret), the Keycloak client secret,
+# not in git. ci/bootstrap.sh creates it.
 ---
 # Lets the Gateway's HTTPS listeners read this namespace's TLS certificates.
 apiVersion: gateway.networking.k8s.io/v1beta1
@@ -63,8 +56,7 @@ spec:
         - {name: proxy, port: 8090}
       timeouts: {request: 0s}
 ---
-# Call join links work without login (was Ingress macro-call-links). The
-# regex is matched against the whole path, as nginx's anchored ^...$ did.
+# Call join links work without login. The regex must match the whole path.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -86,8 +78,7 @@ spec:
         - {name: proxy, port: 8090}
       timeouts: {request: 3600s}
 ---
-# LiveKit's server API: pods only (was Ingress macro-livekit-api with
-# whitelist-source-range 10.2.0.0/16, the pod network). See macro-livekit-api
+# LiveKit's server API: pods only (10.2.0.0/16, the pod network). See macro-livekit-api
 # SecurityPolicy below.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -108,7 +99,7 @@ spec:
         - {name: livekit, port: 7880}
       timeouts: {request: 60s}
 ---
-# FusionAuth's public endpoints (was Ingress macro-auth). No login gate.
+# FusionAuth's public endpoints. No login gate.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -152,9 +143,8 @@ spec:
     clientSecret:
       name: macro-oidc
     scopes: [openid, profile, email]
-    # Same callback as oauth2-proxy used: no Keycloak client change.
     redirectURL: https://macro.modovolo.com/oauth2/callback
-    # oauth2-proxy's path, so Envoy's default (/logout) can't shadow an app path.
+    # Not Envoy's default (/logout), which could shadow an app path.
     logoutPath: /oauth2/sign_out
     refreshToken: true
 ---
@@ -180,7 +170,7 @@ spec:
           clientCIDRs: [10.2.0.0/16]
 ---
 # Idle long-lived connections (WebSockets, LiveKit) may stay open an hour,
-# as with nginx (proxy-read-timeout 3600; Envoy's default is 5 minutes).
+# (Envoy's default is 5 minutes).
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:
