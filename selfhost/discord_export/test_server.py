@@ -6,7 +6,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 
-from server import Handler
+from server import Handler, read_json
 from service import ExportService, owner_key
 from test_service import FakeKube
 
@@ -32,6 +32,20 @@ class HttpTests(unittest.TestCase):
                 return response.status, json.load(response)
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
+
+    def test_discord_validation_uses_a_supported_user_agent(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+            def read(self, _limit):
+                return b'{"bot": true}'
+
+        with patch("server.HTTP.open", return_value=Response()) as opened:
+            self.assertTrue(read_json("https://discord.com/api/v10/users/@me", "Bot fixture")["bot"])
+        request = opened.call_args.args[0]
+        self.assertTrue(request.get_header("User-agent").startswith("DiscordBot "))
 
     def test_cookies_never_authorize_a_saved_connection(self):
         status, _ = self.request("/connection", {"Cookie": "gateway-session=fixture"})

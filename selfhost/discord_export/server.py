@@ -21,7 +21,10 @@ HTTP = urllib.request.build_opener(NoRedirect())
 
 
 def read_json(url, token, limit=65536, traceparent=None):
-    headers = {"Authorization": token}
+    headers = {
+        "Authorization": token,
+        "User-Agent": "DiscordBot (https://github.com/Tyrrrz/DiscordChatExporter, 2.48)",
+    }
     if traceparent:
         headers["traceparent"] = traceparent
     request = urllib.request.Request(url, headers=headers)
