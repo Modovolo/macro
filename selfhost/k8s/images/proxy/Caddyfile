@@ -9,6 +9,9 @@
 }
 
 :8090 {
+    handle_path /discord-export/* {
+        reverse_proxy discord-export.macro-discord-export.svc:80
+    }
     # Caddy requires the block body on its own lines (no single-line `{ ... }`).
     header {
         Set-Cookie "^([^=;]*)=" "macro-macro--$1="

@@ -18,6 +18,12 @@ function workspaceStandIns(): Plugin {
     enforce: 'pre',
     resolveId(source, importer) {
       if (
+        importer?.endsWith('/discord-archive/export-fetch.ts') &&
+        source === '@service-auth/fetch'
+      )
+        return `${directory}/discord-stand-ins.ts`;
+
+      if (
         importer?.endsWith('/discord-archive/archive-view.tsx') &&
         [
           '@core/util/create',

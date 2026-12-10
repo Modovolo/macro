@@ -26,6 +26,7 @@ if ! kubectl -n $NS get secret macro-oauth2-proxy >/dev/null 2>&1; then
 fi
 
 kubectl apply -f ci/deployer-rbac.yaml
+kubectl apply -f ../discord_export/bootstrap.yaml
 
 token=""
 for _ in $(seq 30); do

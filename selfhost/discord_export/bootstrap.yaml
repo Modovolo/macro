@@ -1,0 +1,94 @@
+# One-time cluster-admin setup. Regular CI never applies this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: macro-discord-export
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: discord-export
+  namespace: macro-discord-export
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: discord-export
+  namespace: macro-discord-export
+rules:
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - create
+  - delete
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - get
+  - create
+  - update
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: discord-export
+  namespace: macro-discord-export
+subjects:
+- kind: ServiceAccount
+  name: discord-export
+  namespace: macro-discord-export
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: discord-export
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: macro-export-deployer
+  namespace: macro-discord-export
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  - persistentvolumeclaims
+  - services
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: macro-export-deployer
+  namespace: macro-discord-export
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: macro-export-deployer
+subjects:
+- kind: ServiceAccount
+  name: macro-deployer
+  namespace: macro

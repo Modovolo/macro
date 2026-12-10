@@ -29,6 +29,17 @@ kubectl -n $NS get secret macro-private >/dev/null 2>&1 \
 kubectl -n $NS get secret macro-storage >/dev/null 2>&1 \
   || { echo "secret $NS/macro-storage missing: run ci/setup_storage.py once" >&2; exit 1; }
 
+# Bootstrap this isolated namespace once with an admin identity, not the CI token.
+if [ "$(kubectl auth can-i create deployments -n macro-discord-export)" != yes ]; then
+  echo "Discord exports need one-time admin setup: kubectl apply -f selfhost/discord_export/bootstrap.yaml" >&2
+  exit 1
+fi
+kubectl kustomize --load-restrictor LoadRestrictionsNone ../discord_export | kubectl apply -f -
+kubectl rollout restart -n macro-discord-export deployment/discord-export
+if [ "$WAIT" != 0 ]; then
+  kubectl rollout status -n macro-discord-export deployment/discord-export --timeout=180s
+fi
+
 python3 render.py
 python3 gen_services.py
 

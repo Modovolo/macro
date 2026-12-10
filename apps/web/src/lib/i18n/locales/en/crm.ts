@@ -1,4 +1,37 @@
 export default {
+  discordExportTitle: 'Export from Discord',
+  discordExportPrivate:
+    'Your saved bot connection is private to your Macro account. Export one channel and date range, then preview before saving. Dates use UTC; the end date is excluded.',
+  discordExportToken: 'Bot token',
+  discordExportConnect: 'Save bot connection',
+  discordExportConnected: 'Bot connection saved',
+  discordExportDisconnect: 'Disconnect and stop exports',
+  discordExportChannel: 'Channel ID',
+  discordExportAfter: 'Start date',
+  discordExportBefore: 'End date (excluded)',
+  discordExportStart: 'Export from Discord',
+  discordExportCancel: 'Cancel export',
+  discordExportStarting: 'Starting export…',
+  discordExportQueued: 'Waiting for the export worker…',
+  discordExportRunning: 'Exporting messages…',
+  discordExportReady: 'Export ready',
+  discordExportCancelled: 'Export cancelled',
+  discordExportFailed: 'Export failed. Try again with a shorter date range.',
+  discordExportUnauthorized:
+    'Please sign in again, or check that the bot token is valid.',
+  discordExportInvalid:
+    'Check the channel ID and dates. Choose a range of at most 366 days.',
+  discordExportBotInvalid: 'Use a Discord bot token, not a user token.',
+  discordExportBusy:
+    'An export is already running, or the workers are busy. Try again shortly.',
+  discordExportRateLimited:
+    'Discord is rate limiting requests. Try again shortly.',
+  discordExportPermissions:
+    'The worker could not export this channel. Check View Channel, Read Message History and Message Content Intent, or try a shorter range.',
+  discordExportNotConnected: 'Save a bot connection first.',
+  discordExportUnavailable:
+    'The export service is unavailable. You can still upload a JSON file below.',
+
   discordFileLimit:
     'Choose a JSON file under 10 MiB. Split larger exports by date.',
   discordNoText: 'No importable text messages in this export.',

@@ -11,3 +11,7 @@ export async function openChatWithAgent(
 ) {
   document.body.dataset.agentDraft = entity.id + ': ' + prompt;
 }
+
+export async function getMacroApiToken() {
+  return 'fixture-api-token';
+}

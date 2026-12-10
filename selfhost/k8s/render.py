@@ -185,6 +185,10 @@ def render_caddyfile() -> None:
     text = text[:cut] + "\n"
     text = re.sub(r"^\s*tls /etc/caddy/certs/\S+ \S+\n", "", text, flags=re.M)
     text = text.replace(":{$PROXY_PORT} {", ":8090 {", 1)
+    text = text.replace(":8090 {", """:8090 {
+    handle_path /discord-export/* {
+        reverse_proxy discord-export.macro-discord-export.svc:80
+    }""", 1)
     # Real client IPs come from the ingress.
     text = text.replace("    admin off\n", "    admin off\n    servers {\n        trusted_proxies static private_ranges\n    }\n", 1)
     text = UNDERSCORE_HOST.sub(lambda m: f"{m.group(1).replace('_', '-')}:{m.group(2)}", text)

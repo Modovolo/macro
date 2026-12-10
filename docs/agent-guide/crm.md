@@ -43,7 +43,17 @@ targets the selected record until you close its details.
 **Customers → Discord** is a shortcut to the standalone **Discord Archive** page.
 Old links (`/app/companies?s0.crm.tab=discord`) still open the shortcut. Discord
 Archive is also in the main sidebar at `/app/discord-archive`, independently of
-CRM access. Select one DiscordChatExporter server-channel JSON file (up to
+CRM access. **Export from Discord** can save a bot connection privately for the
+signed-in Macro account, then export one channel and date range (UTC, end date
+excluded; maximum 366 days). Its queued/running status and Cancel action survive
+page reload through the server's latest-job lookup. Disconnect cancels active
+exports and removes the saved credential. An export result is retained for one
+hour, then removed; saved Macro documents remain. Workers may run up to 20 minutes.
+A ready export opens in the same preview as file uploads; it never saves documents
+automatically. The selfhost export service must be deployed for these controls;
+file upload remains available if it is unavailable.
+
+Alternatively, select one DiscordChatExporter server-channel JSON file (up to
 10 MiB), preview its text grouped by UTC month, and save selected months as
 Markdown documents. Each message retains its date, author ID and source link.
 Saved months offer **Enrich a customer**, **Summarize decisions**, and

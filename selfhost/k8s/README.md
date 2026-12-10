@@ -173,3 +173,34 @@ until it is done.
   `kubectl -n macro port-forward deploy/mailpit 8025`.
 - Analytics proxy (`/i/*`): not deployed, so requests there get 502, which is harmless.
 - Real email and payments: stubbed.
+
+
+## Discord exports
+
+Before the first deploy of this feature, a cluster administrator must run
+`kubectl apply -f selfhost/discord_export/bootstrap.yaml` from the repository
+root. New installations do this through `ci/bootstrap.sh`. Existing CI
+kubeconfigs retain their identity; the new namespace RoleBinding grants only
+ConfigMap, PVC, Service and Deployment management there, not bot Secret access.
+The normal workflow never applies namespaces or RBAC for this feature.
+
+The build/deploy workflow applies `../discord_export` in the isolated
+`macro-discord-export` namespace before the Macro rollout. Its API authenticates
+Macro bearer tokens through authentication-service, saves account-private bot
+connections as Kubernetes Secrets, and launches bounded DiscordChatExporter
+Jobs. No Docker socket or Kubernetes access is granted to the Macro app or
+export workers. The API's Role is restricted to Jobs and Secrets in that
+namespace; its service account must not be granted permissions elsewhere.
+
+The new namespace needs dynamic PVC provisioning and access to Kubernetes,
+authentication-service, Discord and the container registry. Its 1 GiB PVC retains
+job metadata and temporary results across restarts. Jobs expire after completion;
+the API removes raw results after one hour. Bot credentials persist until the
+account disconnects them; cluster administrators can access the namespace
+Secrets. Existing Macro account deletion does not currently send a cleanup
+event to this fork-only service; disconnect the bot before deleting an account.
+Credential deletion must not delete saved Macro documents.
+
+Sources and offline checks: [Discord export service](../discord_export/AGENTS.md).
+A real export requires bot View Channel, Read Message History and Message Content
+Intent. Provisioning and end-to-end telemetry are not verified by offline tests.
