@@ -12,6 +12,9 @@ import uuid
 from datetime import date
 
 MAX_BYTES = 10 * 1024 * 1024
+JOB_TIMEOUT_SECONDS = 2 * 60 * 60
+RESULT_RETENTION_SECONDS = 60 * 60
+ACTIVE_RETENTION_SECONDS = JOB_TIMEOUT_SECONDS + RESULT_RETENTION_SECONDS
 ACTIVE = ("starting", "queued", "exporting")
 LABEL = "macro-discord-export"
 EXPORT_IMAGE = "tyrrrz/discordchatexporter:2.48"
@@ -52,7 +55,7 @@ def job_manifest(job_id, owner, arguments, delivery_token):
         "apiVersion": "batch/v1", "kind": "Job",
         "metadata": {"name": name, "labels": {"app": LABEL, "owner": owner}},
         "spec": {
-            "backoffLimit": 0, "activeDeadlineSeconds": 1200, "ttlSecondsAfterFinished": 600,
+            "backoffLimit": 0, "activeDeadlineSeconds": JOB_TIMEOUT_SECONDS, "ttlSecondsAfterFinished": 600,
             "template": {
                 "metadata": {"labels": {"app": "discord-export-worker"}},
                 "spec": {
@@ -153,14 +156,16 @@ class ExportService:
         if row["state"] not in ACTIVE:
             return
         job = self.kube.request("GET", "jobs", "export-" + row["id"], missing_ok=True)
-        if not job and row["state"] == "starting" and time.time() < row["expires"] - 3570:
+        if not job and row["state"] == "starting" and time.time() < row["expires"] - ACTIVE_RETENTION_SECONDS + 30:
             return
         if not job:
             # A process crash before submission must not strand an account as busy.
             state, error = "failed", "interrupted"
         elif any(condition.get("type") == "Failed" and condition.get("status") == "True"
                  for condition in job.get("status", {}).get("conditions", [])):
-            state, error = "failed", "export_failed"
+            conditions = job.get("status", {}).get("conditions", [])
+            deadline = any(condition.get("reason") == "DeadlineExceeded" and condition.get("status") == "True" for condition in conditions)
+            state, error = "failed", "timeout" if deadline else "export_failed"
         elif job.get("status", {}).get("succeeded"):
             state, error = "failed", "delivery_failed"
         else:
@@ -189,7 +194,7 @@ class ExportService:
                 raise ApiError(429, "busy")
             delivery_token = secrets.token_hex(32)
             self.db.execute("INSERT INTO exports VALUES (?,?,?,?,?,?,NULL,NULL)",
-                            (job_id, owner, encoded, "starting", hashlib.sha256(delivery_token.encode()).hexdigest(), time.time() + 3600))
+                            (job_id, owner, encoded, "starting", hashlib.sha256(delivery_token.encode()).hexdigest(), time.time() + ACTIVE_RETENTION_SECONDS))
             self.db.commit()
             try:
                 self.kube.request("POST", "jobs", value=job_manifest(job_id, owner, arguments, delivery_token))
@@ -250,7 +255,7 @@ class ExportService:
                         raise ValueError()
                 except (ValueError, KeyError, TypeError):
                     raise ApiError(400, "invalid") from None
-                self.db.execute("UPDATE exports SET state='ready',archive=?,error=NULL WHERE id=?", (body, job_id))
+                self.db.execute("UPDATE exports SET state='ready',archive=?,error=NULL,expires=? WHERE id=?", (body, time.time() + RESULT_RETENTION_SECONDS, job_id))
             self.db.commit()
 
     def result(self, owner, job_id):

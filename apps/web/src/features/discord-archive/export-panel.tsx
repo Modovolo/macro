@@ -33,6 +33,7 @@ const errors: Record<string, TranslationKey> = {
   rate_limited: 'crm.discordExportRateLimited',
   too_large: 'crm.discordMonthLimit',
   export_failed: 'crm.discordExportPermissions',
+  timeout: 'crm.discordExportTimeout',
   interrupted: 'crm.discordExportFailed',
   not_connected: 'crm.discordExportNotConnected',
 };

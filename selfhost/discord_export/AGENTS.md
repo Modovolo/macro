@@ -21,7 +21,7 @@ DiscordChatExporter image.
 
 Credentials live only in namespace Secrets, never in SQLite, browser storage,
 logs or agent prompts. SQLite contains account hashes, job metadata and raw
-results (maximum 10 MiB, one-hour expiry). Its PVC and bot connection Secrets are
+results (maximum 10 MiB, one-hour expiry after completion). Its PVC and bot connection Secrets are
 persistent; deleting the namespace destroys them. Cluster administrators retain
 access to these resources. No encryption-at-rest guarantee is made by this code.
 Jobs have no service-account token and cannot launch other jobs.

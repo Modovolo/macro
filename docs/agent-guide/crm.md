@@ -48,7 +48,7 @@ signed-in Macro account, then export one channel and date range (UTC, end date
 excluded; maximum 366 days). Its queued/running status and Cancel action survive
 page reload through the server's latest-job lookup. Disconnect cancels active
 exports and removes the saved credential. An export result is retained for one
-hour, then removed; saved Macro documents remain. Workers may run up to 20 minutes.
+hour, then removed; saved Macro documents remain. Workers may run up to two hours; the page reports a timeout separately.
 A ready export opens in the same preview as file uploads; it never saves documents
 automatically. The selfhost export service must be deployed for these controls;
 file upload remains available if it is unavailable.

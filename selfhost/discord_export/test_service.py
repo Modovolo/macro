@@ -95,6 +95,20 @@ class ServiceTests(unittest.TestCase):
         self.assertIsNone(self.service.latest(self.owner)["job"])
         self.assertNotIn(("jobs", "export-" + self.args["requestId"]), self.kube.objects)
 
+    def test_deadline_exceeded_has_specific_error(self):
+        self.service.start(self.owner, self.args)
+        job = self.kube.objects[("jobs", "export-" + self.args["requestId"])]
+        job["status"] = {"conditions": [{"type": "Failed", "status": "True", "reason": "DeadlineExceeded"}]}
+        self.assertEqual(self.service.report(self.owner, self.args["requestId"])["error"], "timeout")
+
+    def test_long_running_export_gets_one_hour_to_read_after_delivery(self):
+        with patch("service.time.time", return_value=1000):
+            self.service.start(self.owner, self.args)
+        with patch("service.time.time", return_value=1000 + 7000):
+            self.service.deliver(self.args["requestId"], self.token(), self.result_bytes())
+        with patch("service.time.time", return_value=1000 + 9000):
+            self.assertEqual(self.service.report(self.owner, self.args["requestId"])["state"], "ready")
+
     def test_worker_has_no_cluster_token_and_delivery_has_no_bot_secret(self):
         job = job_manifest(self.args["requestId"], self.owner, self.args, "delivery-capability")
         pod = job["spec"]["template"]["spec"]

@@ -26,6 +26,8 @@ export default {
     'An export is already running, or the workers are busy. Try again shortly.',
   discordExportRateLimited:
     'Discord is rate limiting requests. Try again shortly.',
+  discordExportTimeout:
+    'The export exceeded the two-hour limit. Try a shorter date range.',
   discordExportPermissions:
     'The worker could not export this channel. Check View Channel, Read Message History and Message Content Intent, or try a shorter range.',
   discordExportNotConnected: 'Save a bot connection first.',
