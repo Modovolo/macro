@@ -1,0 +1,196 @@
+# Gateway API routing for macro.modovolo.com and macro-auth.modovolo.com,
+# with login enforced by Envoy (OIDC against Keycloak, realm workspace,
+# client "macro").
+#
+# This replaces the Ingresses in edge.yaml and oauth2-proxy. Both stay
+# deployed for now: the Ingresses because cert-manager issues macro-tls and
+# macro-auth-tls through them, and oauth2-proxy so that removing the Gateway
+# listeners (the rollback) falls back to nginx + oauth2-proxy unchanged.
+#
+# Traffic arrives through the HTTPS listeners "macro" and "macro-auth" on
+# Gateway gateway/public (~/repos/gateway-deploy).
+#
+# Needs Secret macro/macro-oidc (key client-secret), the Keycloak client
+# secret. It is not in git. Create it from oauth2-proxy's copy:
+#   kubectl -n macro get secret macro-oauth2-proxy -o json \
+#     | jq '{apiVersion:"v1",kind:"Secret",metadata:{name:"macro-oidc",namespace:"macro"},
+#            type:"Opaque",data:{"client-secret":.data.OAUTH2_PROXY_CLIENT_SECRET}}' \
+#     | kubectl apply -f -
+---
+# Lets the Gateway's HTTPS listeners read this namespace's TLS certificates.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: gateway-tls
+  namespace: macro
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: gateway
+  to:
+    - group: ""
+      kind: Secret
+      name: macro-tls
+    - group: ""
+      kind: Secret
+      name: macro-auth-tls
+---
+# The app, behind login (SecurityPolicy macro-login below).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro
+  hostnames:
+    - macro.modovolo.com
+  rules:
+    # LiveKit signalling (WebSocket).
+    - matches:
+        - path: {type: PathPrefix, value: /rtc}
+      backendRefs:
+        - {name: livekit, port: 7880}
+      timeouts: {request: 0s}
+    # Everything else, including /oauth2/callback and /oauth2/sign_out, which
+    # Envoy's OIDC filter answers itself. No request timeout: the app holds
+    # long-lived connections; idle ones close after an hour (policy below).
+    - backendRefs:
+        - {name: proxy, port: 8090}
+      timeouts: {request: 0s}
+---
+# Call join links work without login (was Ingress macro-call-links). The
+# regex is matched against the whole path, as nginx's anchored ^...$ did.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro-call-links
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro
+  hostnames:
+    - macro.modovolo.com
+  rules:
+    - matches:
+        - path:
+            type: RegularExpression
+            value: /dss/call/join/[0-9a-f]{64}(/leave|/participants)?
+      backendRefs:
+        - {name: proxy, port: 8090}
+      timeouts: {request: 3600s}
+---
+# LiveKit's server API: pods only (was Ingress macro-livekit-api with
+# whitelist-source-range 10.2.0.0/16, the pod network). See macro-livekit-api
+# SecurityPolicy below.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro-livekit-api
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro
+  hostnames:
+    - macro.modovolo.com
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /twirp}
+      backendRefs:
+        - {name: livekit, port: 7880}
+      timeouts: {request: 60s}
+---
+# FusionAuth's public endpoints (was Ingress macro-auth). No login gate.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro-auth
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro-auth
+  hostnames:
+    - macro-auth.modovolo.com
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /oauth2}
+        - path: {type: PathPrefix, value: /css}
+        - path: {type: PathPrefix, value: /js}
+        - path: {type: PathPrefix, value: /images}
+        - path: {type: PathPrefix, value: /fonts}
+      backendRefs:
+        - {name: fusionauth, port: 9011}
+      timeouts: {request: 60s}
+---
+# Login required on route "macro". Sessions last as long as Keycloak's
+# refresh token (realm workspace "SSO Session Idle/Max"): Envoy refreshes the
+# 5-minute access token on its own.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: macro-login
+  namespace: macro
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: macro
+  oidc:
+    provider:
+      issuer: https://ghn.modovolo.com/realms/workspace
+    clientID: macro
+    clientSecret:
+      name: macro-oidc
+    scopes: [openid, profile, email]
+    # Same callback as oauth2-proxy used: no Keycloak client change.
+    redirectURL: https://macro.modovolo.com/oauth2/callback
+    # oauth2-proxy's path, so Envoy's default (/logout) can't shadow an app path.
+    logoutPath: /oauth2/sign_out
+    refreshToken: true
+---
+# /twirp only from the pod network. Envoy sees real client addresses (PROXY
+# protocol from the NodeBalancer); pods calling the public hostname reach
+# Envoy directly with their own 10.2.x address.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: macro-livekit-api
+  namespace: macro
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: macro-livekit-api
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: pod-network
+        action: Allow
+        principal:
+          clientCIDRs: [10.2.0.0/16]
+---
+# Idle long-lived connections (WebSockets, LiveKit) may stay open an hour,
+# as with nginx (proxy-read-timeout 3600; Envoy's default is 5 minutes).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: macro
+  namespace: macro
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: macro
+  timeout:
+    http:
+      streamIdleTimeout: 3600s
