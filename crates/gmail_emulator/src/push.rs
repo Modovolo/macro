@@ -126,7 +126,7 @@ pub(crate) fn signed_token(
 
 /// The body Pub/Sub posts for a Gmail watch notification.
 fn envelope(email: &str, history_id: u64, topic: &str, sequence: u64) -> serde_json::Value {
-    let data = json!({ "emailAddress": email, "historyId": history_id });
+    let data = json!({ "emailAddress": email, "historyId": history_id.to_string() });
     let message_id = sequence.to_string();
     let publish_time = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let subscription = format!("{}-push", topic.replace("/topics/", "/subscriptions/"));

@@ -10,7 +10,8 @@ Google only: this build returns email sign-in codes to the browser
 (`authentication_service/return_passwordless_code`), so FusionAuth refuses them.
 Sign-in and service keys are private (`Secret/macro-private`), but LocalStack
 accepts anyone. **That is why the whole host sits behind the Keycloak gate
-(Envoy OIDC, `SecurityPolicy macro-login` in `base/gateway.yaml`)**. Never remove it. Only call links (`/dss/call/join/<token>`) skip it.
+(Envoy OIDC, `SecurityPolicy macro-login` in `base/gateway.yaml`)**. Never remove it. Call links
+(`/dss/call/join/<token>`) and the separately authenticated Gmail Pub/Sub webhook skip it.
 
 ## Layout
 
@@ -47,6 +48,20 @@ Bring-up order is handled by:
 
 Services crash-loop until their dependencies are up. That is expected, and
 they settle on their own.
+
+## Gmail push notifications
+
+The Gmail topic uses an authenticated Pub/Sub push subscription to
+`https://macro.modovolo.com/email/gmail/webhook`, with audience
+`macro-gmail-webhook` and the `macro-gmail-push@modovoloproject.iam.gserviceaccount.com`
+push identity. Its exact-path gateway policy checks the Google signature, issuer,
+audience, verified email and service-account email; keep the rest of the site
+behind Keycloak. Grant Gmail's publisher account permission on the topic and
+Pub/Sub permission to mint tokens for the push identity.
+
+The inbox's up-to-date status reflects backfill completion and account health,
+not whether push notifications are arriving. Check subscription delivery
+errors and the gateway policy if new messages stop syncing.
 
 ## File storage
 

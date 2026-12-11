@@ -1,6 +1,7 @@
 use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE;
+use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 use serde::{Deserialize, Deserializer, Serialize};
+use serde_with::{DisplayFromStr, PickFirst, Same, serde_as};
 use std::collections::HashMap;
 use strum::Display;
 use uuid::Uuid;
@@ -22,11 +23,13 @@ pub struct PubSubMessage {
     pub publish_time: String,
 }
 
+#[serde_as]
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct GmailNotificationData {
     pub email_address: String,
 
+    #[serde_as(deserialize_as = "PickFirst<(Same, DisplayFromStr)>")]
     pub history_id: u64,
 }
 
@@ -38,8 +41,11 @@ where
 {
     let s = String::deserialize(deserializer)?;
 
-    let decoded_bytes = URL_SAFE
+    let decoded_bytes = STANDARD
         .decode(s.as_bytes())
+        .or_else(|_| STANDARD_NO_PAD.decode(s.as_bytes()))
+        .or_else(|_| URL_SAFE.decode(s.as_bytes()))
+        .or_else(|_| URL_SAFE_NO_PAD.decode(s.as_bytes()))
         .map_err(serde::de::Error::custom)?;
 
     let json_str = String::from_utf8(decoded_bytes).map_err(serde::de::Error::custom)?;
@@ -116,6 +122,39 @@ mod tests {
         assert_eq!(payload.message.publish_time, "2021-02-26T19:13:55.749Z");
         assert_eq!(payload.message.data.email_address, "user@example.com");
         assert_eq!(payload.message.data.history_id, 1234567890);
+    }
+
+    #[test]
+    fn deserializes_google_string_history_id_with_unpadded_base64() {
+        let data = URL_SAFE_NO_PAD
+            .encode(r#"{"emailAddress":"user@example.com","historyId":"9876543210"}"#);
+        let payload = serde_json::json!({
+            "message": {
+                "data": data,
+                "messageId": "123",
+                "publishTime": "2026-12-10T00:00:00Z"
+            },
+            "subscription": "projects/example/subscriptions/gmail"
+        });
+
+        let parsed: GmailInboxSyncPayload = serde_json::from_value(payload).unwrap();
+        assert_eq!(parsed.message.data.history_id, 9876543210);
+    }
+
+    #[test]
+    fn rejects_invalid_history_id() {
+        let data =
+            STANDARD.encode(r#"{"emailAddress":"user@example.com","historyId":"not-a-number"}"#);
+        let payload = serde_json::json!({
+            "message": {
+                "data": data,
+                "messageId": "123",
+                "publishTime": "2026-12-10T00:00:00Z"
+            },
+            "subscription": "projects/example/subscriptions/gmail"
+        });
+
+        assert!(serde_json::from_value::<GmailInboxSyncPayload>(payload).is_err());
     }
 }
 

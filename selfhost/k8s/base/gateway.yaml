@@ -78,6 +78,56 @@ spec:
         - {name: proxy, port: 8090}
       timeouts: {request: 3600s}
 ---
+# Gmail Pub/Sub has its own identity and cannot use the interactive login.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro-gmail-push
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro
+  hostnames: [macro.modovolo.com]
+  rules:
+    - matches:
+        - path: {type: Exact, value: /email/gmail/webhook}
+          method: POST
+      backendRefs:
+        - {name: proxy, port: 8090}
+      timeouts: {request: 60s}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: macro-gmail-push
+  namespace: macro
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: macro-gmail-push
+  jwt:
+    providers:
+      - name: google
+        issuer: https://accounts.google.com
+        audiences: [macro-gmail-webhook]
+        remoteJWKS:
+          uri: https://www.googleapis.com/oauth2/v3/certs
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: gmail-push-service-account
+        action: Allow
+        principal:
+          jwt:
+            provider: google
+            claims:
+              - name: email
+                values: [macro-gmail-push@modovoloproject.iam.gserviceaccount.com]
+        cel: "metadata.filter_metadata['envoy.filters.http.jwt_authn']['google']['email_verified'] == true"
+---
 # LiveKit's server API: pods only (10.2.0.0/16, the pod network). See macro-livekit-api
 # SecurityPolicy below.
 apiVersion: gateway.networking.k8s.io/v1
