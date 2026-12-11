@@ -110,10 +110,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.service.latest(owner)
             if self.command == "POST":
                 return self.service.start(owner, json.loads(self.body()))
-        job = re.fullmatch(r"/jobs/([0-9a-f-]{36})(/result)?", self.path)
+        batch = re.fullmatch(r"/jobs/([0-9a-f-]{36})/batches/([0-9a-f-]{36})/result", self.path)
+        if batch and self.command == "GET":
+            return self.service.result(owner, batch[1], batch[2])
+        release = re.fullmatch(r"/jobs/([0-9a-f-]{36})/batches/([0-9a-f-]{36})/release", self.path)
+        if release and self.command == "POST":
+            return self.service.release(owner, release[1], release[2])
+        job = re.fullmatch(r"/jobs/([0-9a-f-]{36})(/result|/resume)?", self.path)
         if job:
-            if job[2] and self.command == "GET":
+            if job[2] == "/result" and self.command == "GET":
                 return self.service.result(owner, job[1])
+            if job[2] == "/resume" and self.command == "POST":
+                return self.service.resume(owner, job[1])
             if not job[2] and self.command == "GET":
                 return self.service.report(owner, job[1])
             if not job[2] and self.command == "DELETE":

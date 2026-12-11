@@ -1,7 +1,7 @@
 import { type TranslationKey, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
-import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { DiscordExportError } from './export-fetch';
 import {
   cancelDiscordExport,
@@ -9,8 +9,10 @@ import {
   type ExportJob,
   getDiscordConnection,
   getDiscordExport,
-  getDiscordExportResult,
+  getDiscordExportBatchResult,
   getLatestDiscordExport,
+  releaseDiscordExportBatch,
+  resumeDiscordExport,
   type StartExport,
   saveDiscordConnection,
   startDiscordExport,
@@ -18,10 +20,8 @@ import {
 
 const fieldClass = 'rounded border border-edge bg-panel px-3 py-2 text-sm';
 const states: Record<ExportJob['state'], TranslationKey> = {
-  starting: 'crm.discordExportStarting',
-  queued: 'crm.discordExportQueued',
-  exporting: 'crm.discordExportRunning',
-  ready: 'crm.discordExportReady',
+  running: 'crm.discordExportRunning',
+  completed: 'crm.discordExportReady',
   cancelled: 'crm.discordExportCancelled',
   failed: 'crm.discordExportFailed',
 };
@@ -32,6 +32,9 @@ const errors: Record<string, TranslationKey> = {
   busy: 'crm.discordExportBusy',
   rate_limited: 'crm.discordExportRateLimited',
   too_large: 'crm.discordMonthLimit',
+  single_day_limit: 'crm.discordExportDayLimit',
+  storage_full: 'crm.discordExportStorageFull',
+  delivery_failed: 'crm.discordExportDeliveryFailed',
   export_failed: 'crm.discordExportPermissions',
   timeout: 'crm.discordExportTimeout',
   interrupted: 'crm.discordExportFailed',
@@ -40,7 +43,9 @@ const errors: Record<string, TranslationKey> = {
 
 export function ExportPanel(props: {
   disabled: boolean;
-  onArchive: (raw: string) => void;
+  onArchive: (batchId: string, raw: string) => void;
+  canReleaseBatch: (batchId: string) => boolean;
+  onBatchReleased: (batchId: string) => void;
 }) {
   const abort = new AbortController();
   const options = { signal: abort.signal };
@@ -55,10 +60,9 @@ export function ExportPanel(props: {
   const [error, setError] = createSignal<TranslationKey>();
   let revision = 0;
   let submitted: StartExport | undefined;
-  let loadedId: string | undefined;
+  const [loadedId, setLoadedId] = createSignal<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const active = () =>
-    ['starting', 'queued', 'exporting'].includes(job()?.state ?? '');
+  const active = () => job()?.state === 'running';
   const disabled = () => pending() || checking() || props.disabled;
   const showError = (reason: unknown) => {
     if (abort.signal.aborted) return;
@@ -82,21 +86,74 @@ export function ExportPanel(props: {
       const next = await getDiscordExport(current.id, options);
       if (abort.signal.aborted || revision !== expectedRevision) return;
       setJob(next);
-      if (next.state === 'ready' && loadedId !== next.id && !props.disabled) {
-        const result = await getDiscordExportResult(next.id, options);
-        if (abort.signal.aborted || revision !== expectedRevision) return;
-        if (!props.disabled) {
-          props.onArchive(result.archive);
-          loadedId = next.id;
-        }
-      }
       if (next.state === 'failed' || next.state === 'cancelled')
         submitted = undefined;
-      if (active() || (next.state === 'ready' && loadedId !== next.id))
-        schedule();
+      if (active()) schedule();
     } catch (reason) {
       showError(reason);
       schedule();
+    }
+  }
+  async function preview(batchId: string) {
+    const current = job();
+    if (!current || disabled()) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      const result = await getDiscordExportBatchResult(
+        current.id,
+        batchId,
+        options
+      );
+      if (abort.signal.aborted) return;
+      props.onArchive(batchId, result.archive);
+      setLoadedId(batchId);
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      setPending(false);
+    }
+  }
+  async function release(batchId: string) {
+    const current = job();
+    if (!current || disabled()) return;
+    if (
+      !props.canReleaseBatch(batchId) &&
+      !window.confirm(t('crm.discordExportReleaseConfirm'))
+    )
+      return;
+    setPending(true);
+    setError(undefined);
+    try {
+      const updated = await releaseDiscordExportBatch(
+        current.id,
+        batchId,
+        options
+      );
+      if (abort.signal.aborted) return;
+      setJob(updated);
+      props.onBatchReleased(batchId);
+      if (loadedId() === batchId) setLoadedId(undefined);
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      setPending(false);
+    }
+  }
+  async function resume() {
+    const current = job();
+    if (!current || disabled()) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      const next = await resumeDiscordExport(current.id, options);
+      if (abort.signal.aborted) return;
+      setJob(next);
+      await poll();
+    } catch (reason) {
+      showError(reason);
+    } finally {
+      setPending(false);
     }
   }
   async function check() {
@@ -308,11 +365,31 @@ export function ExportPanel(props: {
       <Show when={job()}>
         {(current) => (
           <div class="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <span>{t(states[current().state])}</span>
+            <span>
+              {t(states[current().state])} ·{' '}
+              {
+                current().batches.filter((batch) => batch.state === 'ready')
+                  .length
+              }
+              /{current().batches.length}
+            </span>
             <Show when={current().error}>
               <span>
                 {t(errors[current().error ?? ''] ?? 'crm.discordExportFailed')}
               </span>
+            </Show>
+            <Show
+              when={
+                current().state === 'failed' &&
+                current().error !== 'single_day_limit'
+              }
+            >
+              <Button
+                disabled={disabled()}
+                onClick={() => fireAndForget(resume(), 'discord-export')}
+              >
+                {t('crm.discordExportResume')}
+              </Button>
             </Show>
             <Show when={active()}>
               <Button
@@ -322,6 +399,50 @@ export function ExportPanel(props: {
                 {t('crm.discordExportCancel')}
               </Button>
             </Show>
+            <div class="flex w-full flex-col gap-2">
+              <For
+                each={current().batches.filter(
+                  (batch) => batch.state === 'ready'
+                )}
+              >
+                {(batch) => (
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span>
+                      {batch.after} – {batch.before}
+                    </span>
+                    <Button
+                      disabled={disabled()}
+                      onClick={() =>
+                        fireAndForget(preview(batch.id), 'discord-export')
+                      }
+                    >
+                      {loadedId() === batch.id
+                        ? t('crm.discordExportPreviewAgain')
+                        : t('crm.discordExportPreviewBatch')}
+                    </Button>
+                    <Show
+                      when={
+                        loadedId() === batch.id ||
+                        !props.canReleaseBatch(batch.id)
+                      }
+                    >
+                      <Button
+                        disabled={disabled()}
+                        onClick={() =>
+                          fireAndForget(release(batch.id), 'discord-export')
+                        }
+                      >
+                        {t(
+                          props.canReleaseBatch(batch.id)
+                            ? 'crm.discordExportReleaseBatch'
+                            : 'crm.discordExportDiscardBatch'
+                        )}
+                      </Button>
+                    </Show>
+                  </div>
+                )}
+              </For>
+            </div>
           </div>
         )}
       </Show>

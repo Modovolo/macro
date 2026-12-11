@@ -4,7 +4,7 @@ Standalone authenticated page at `/app/discord-archive`, with a legacy shortcut
 in Customers. This feature creates Markdown documents, not native channels.
 
 - `discord-archive.tsx`: route/auth wiring and Customers shortcut.
-- `export-panel.tsx`: saved private connection and export lifecycle UI.
+- `export-panel.tsx`: saved private connection, batch progress, and per-batch preview.
 - `export-fetch.ts`: Macro bearer auth for the selfhost service.
 - `generated/api.ts`: generated from `selfhost/discord_export/openapi.json`.
 - `archive-view.tsx`: local export preview, document save and agent drafts.

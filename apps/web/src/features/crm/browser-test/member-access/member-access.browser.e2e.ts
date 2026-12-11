@@ -313,8 +313,20 @@ test('exports through a private saved connection and loads the archive preview',
 }) => {
   test.setTimeout(90_000);
   let connected = false;
-  let current: { id: string; state: string; error: null } | null = null;
+  let current: {
+    id: string;
+    state: string;
+    error: null;
+    batches: {
+      id: string;
+      after: string;
+      before: string;
+      state: string;
+      error: null;
+    }[];
+  } | null = null;
   let delivered = false;
+  let released = false;
   const archive = JSON.stringify({
     guild: { id: '1', name: 'Server' },
     channel: { id: '2', name: 'support' },
@@ -344,6 +356,16 @@ test('exports through a private saved connection and loads the archive preview',
         connected = true;
       }
       body = { connected };
+    } else if (path.endsWith('/release')) {
+      released = true;
+      current = {
+        ...current!,
+        batches: current!.batches.map((batch) => ({
+          ...batch,
+          state: 'released',
+        })),
+      };
+      body = current;
     } else if (path.endsWith('/result')) {
       delivered = true;
       body = { archive };
@@ -353,11 +375,32 @@ test('exports through a private saved connection and loads the archive preview',
         expect(value.channelId).toBe('2');
         expect(value.after).toBe('2026-01-01');
         expect(value.before).toBe('2026-01-08');
-        current = { id: value.requestId, state: 'queued', error: null };
+        current = {
+          id: value.requestId,
+          state: 'running',
+          error: null,
+          batches: [
+            {
+              id: '00000000-0000-4000-8000-000000000002',
+              after: value.after,
+              before: value.before,
+              state: 'queued',
+              error: null,
+            },
+          ],
+        };
         body = current;
       } else body = { job: current };
     } else {
-      current = { id: current?.id ?? '', state: 'ready', error: null };
+      current = {
+        id: current?.id ?? '',
+        state: 'completed',
+        error: null,
+        batches: (current?.batches ?? []).map((batch) => ({
+          ...batch,
+          state: 'ready',
+        })),
+      };
       body = current;
     }
     await route.fulfill({ json: body });
@@ -376,6 +419,7 @@ test('exports through a private saved connection and loads the archive preview',
   await page
     .getByRole('button', { name: 'Export from Discord', exact: true })
     .click();
+  await page.getByRole('button', { name: 'Preview batch' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   expect(delivered).toBe(true);
   await page
@@ -384,5 +428,12 @@ test('exports through a private saved connection and loads the archive preview',
   await expect(page.locator('body')).toHaveAttribute(
     'data-saved-transcript',
     /Need an offline option/
+  );
+  await page.reload();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Discard raw batch' }).click();
+  expect(released).toBe(true);
+  await expect(page.getByRole('button', { name: 'Preview batch' })).toHaveCount(
+    0
   );
 });

@@ -4,7 +4,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-MAX_BYTES = 10 * 1024 * 1024
+MAX_BYTES = 1024 * 1024
 
 
 def run():

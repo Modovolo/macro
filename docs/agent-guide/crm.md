@@ -45,12 +45,23 @@ Old links (`/app/companies?s0.crm.tab=discord`) still open the shortcut. Discord
 Archive is also in the main sidebar at `/app/discord-archive`, independently of
 CRM access. **Export from Discord** can save a bot connection privately for the
 signed-in Macro account, then export one channel and date range (UTC, end date
-excluded; maximum 366 days). Its queued/running status and Cancel action survive
-page reload through the server's latest-job lookup. Disconnect cancels active
-exports and removes the saved credential. An export result is retained for one
-hour, then removed; saved Macro documents remain. Workers may run up to two hours; the page reports a timeout separately.
-A ready export opens in the same preview as file uploads; it never saves documents
-automatically. The selfhost export service must be deployed for these controls;
+excluded; maximum 10 years). Its queued/running status and Cancel action survive
+page reload through the server's latest-run lookup. Disconnect cancels active
+exports and removes the saved credential. A run starts with seven-day UTC
+batches, exporting them sequentially on the server. A batch with a 20-minute
+timeout or a result over 1 MiB is split into smaller date ranges. Completed
+batches remain available for preview while a failed batch waits for Resume,
+which retries that batch without repeating completed work. A one-day range
+that still exceeds the limit needs a different export strategy. Results remain
+for seven days after completion; saved Macro documents remain. Preview an
+individual completed batch in the same view as file uploads; it never saves
+documents automatically. Once every month in a batch is saved, **Remove saved
+batch data** frees its raw export storage while keeping the saved documents
+and batch completion record. Export storage has a 750 MiB cap; release saved
+batches before resuming if it fills up. After a reload, **Discard raw batch**
+allows releasing a result with explicit confirmation when the page no longer
+knows which documents were saved. The selfhost export service must be deployed
+for these controls;
 file upload remains available if it is unavailable.
 
 Alternatively, select one DiscordChatExporter server-channel JSON file (up to

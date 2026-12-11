@@ -25,10 +25,8 @@ export type ExportJobState =
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const ExportJobState = {
-  starting: 'starting',
-  queued: 'queued',
-  exporting: 'exporting',
-  ready: 'ready',
+  running: 'running',
+  completed: 'completed',
   failed: 'failed',
   cancelled: 'cancelled',
 } as const;
@@ -38,6 +36,7 @@ export interface ExportJob {
   state: ExportJobState;
   /** @nullable */
   error: string | null;
+  batches: ExportBatch[];
 }
 
 /**
@@ -56,6 +55,30 @@ export interface ExportResult {
 
 export interface ExportError {
   code: string;
+}
+
+export type ExportBatchState =
+  (typeof ExportBatchState)[keyof typeof ExportBatchState];
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ExportBatchState = {
+  pending: 'pending',
+  starting: 'starting',
+  queued: 'queued',
+  exporting: 'exporting',
+  ready: 'ready',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  released: 'released',
+} as const;
+
+export interface ExportBatch {
+  id: string;
+  after: string;
+  before: string;
+  state: ExportBatchState;
+  /** @nullable */
+  error: string | null;
 }
 
 export const getGetDiscordConnectionUrl = () => {
@@ -168,5 +191,58 @@ export const getDiscordExportResult = async (
   return exportFetch<ExportResult>(getGetDiscordExportResultUrl(id), {
     ...options,
     method: 'GET',
+  });
+};
+
+export const getResumeDiscordExportUrl = (id: string) => {
+  return `/discord-export/jobs/${id}/resume`;
+};
+
+export const resumeDiscordExport = async (
+  id: string,
+  options?: RequestInit
+): Promise<ExportJob> => {
+  return exportFetch<ExportJob>(getResumeDiscordExportUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getGetDiscordExportBatchResultUrl = (
+  id: string,
+  batchId: string
+) => {
+  return `/discord-export/jobs/${id}/batches/${batchId}/result`;
+};
+
+export const getDiscordExportBatchResult = async (
+  id: string,
+  batchId: string,
+  options?: RequestInit
+): Promise<ExportResult> => {
+  return exportFetch<ExportResult>(
+    getGetDiscordExportBatchResultUrl(id, batchId),
+    {
+      ...options,
+      method: 'GET',
+    }
+  );
+};
+
+export const getReleaseDiscordExportBatchUrl = (
+  id: string,
+  batchId: string
+) => {
+  return `/discord-export/jobs/${id}/batches/${batchId}/release`;
+};
+
+export const releaseDiscordExportBatch = async (
+  id: string,
+  batchId: string,
+  options?: RequestInit
+): Promise<ExportJob> => {
+  return exportFetch<ExportJob>(getReleaseDiscordExportBatchUrl(id, batchId), {
+    ...options,
+    method: 'POST',
   });
 };

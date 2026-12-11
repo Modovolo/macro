@@ -1,4 +1,13 @@
 export default {
+  discordExportDayLimit: 'Even a single day is too large. Export that day in smaller message-based parts.',
+  discordExportStorageFull: 'Export storage is full. Wait for older results to expire before resuming.',
+  discordExportDeliveryFailed: 'The worker finished, but its result could not be saved. Resume this batch.',
+  discordExportDiscardBatch: 'Discard raw batch',
+  discordExportReleaseConfirm: 'Discard this raw export? Keep it until you have saved any needed documents.',
+  discordExportReleaseBatch: 'Remove saved batch data',
+  discordExportResume: 'Resume failed batch',
+  discordExportPreviewBatch: 'Preview batch',
+  discordExportPreviewAgain: 'Preview again',
   discordExportTitle: 'Export from Discord',
   discordExportPrivate:
     'Your saved bot connection is private to your Macro account. Export one channel and date range, then preview before saving. Dates use UTC; the end date is excluded.',
@@ -20,7 +29,7 @@ export default {
   discordExportUnauthorized:
     'Please sign in again, or check that the bot token is valid.',
   discordExportInvalid:
-    'Check the channel ID and dates. Choose a range of at most 366 days.',
+    'Check the channel ID and dates. Choose a range of at most 10 years.',
   discordExportBotInvalid: 'Use a Discord bot token, not a user token.',
   discordExportBusy:
     'An export is already running, or the workers are busy. Try again shortly.',

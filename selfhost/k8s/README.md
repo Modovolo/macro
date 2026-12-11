@@ -195,7 +195,9 @@ namespace; its service account must not be granted permissions elsewhere.
 The new namespace needs dynamic PVC provisioning and access to Kubernetes,
 authentication-service, Discord and the container registry. Its 1 GiB PVC retains
 job metadata and temporary results across restarts. Jobs expire after completion;
-the API removes raw results after one hour. Bot credentials persist until the
+the API retains completed batch results for seven days after a run finishes.
+Each result is capped at 1 MiB; saving and releasing completed batches frees
+raw storage for large runs. Bot credentials persist until the
 account disconnects them; cluster administrators can access the namespace
 Secrets. Existing Macro account deletion does not currently send a cleanup
 event to this fork-only service; disconnect the bot before deleting an account.

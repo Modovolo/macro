@@ -66,6 +66,19 @@ class HttpTests(unittest.TestCase):
         self.assertTrue(self.service.connection(owner_key("viewer-a"))["connected"])
         self.assertFalse(self.service.connection(owner_key("viewer-b"))["connected"])
 
+    def test_batch_result_route_rejects_other_owner(self):
+        owner = owner_key("viewer-a")
+        self.service.put_connection(owner, "fixture-bot-credential-value")
+        run = self.service.start(owner, {
+            "requestId": "00000000-0000-4000-8000-000000000001",
+            "channelId": "123", "after": "2026-01-01", "before": "2026-01-08",
+        })
+        batch = run["batches"][0]["id"]
+        with patch("server.read_json", return_value={"user_id": "viewer-b"}):
+            status, _ = self.request(f"/jobs/{run['id']}/batches/{batch}/result",
+                                     {"Authorization": "Bearer fixture-macro-token"})
+        self.assertEqual(status, 404)
+
     def test_invalid_delivery_is_rejected_before_reading_a_body(self):
         with patch.object(Handler, "body", side_effect=AssertionError("must not read")):
             status, _ = self.request("/internal/results/00000000-0000-4000-8000-000000000001",

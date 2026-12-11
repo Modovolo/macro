@@ -8,7 +8,7 @@ DiscordChatExporter image.
 - `server.py`: HTTP adapter; validates Macro bearer identity using the existing
   authentication service. Cookies and request-supplied owner IDs never authorize.
   Checks bot credentials against Discord before saving.
-- `service.py`: account ownership, deterministic job submission, expiry,
+- `service.py`: account ownership, ordered seven-day batches, adaptive date splitting, expiry,
   cancellation, replay-safe result delivery and fixed Kubernetes job templates.
 - `kube.py`: namespace-scoped Kubernetes transport.
 - `deliver.py`: job result upload; this container never receives a bot token.
@@ -21,7 +21,10 @@ DiscordChatExporter image.
 
 Credentials live only in namespace Secrets, never in SQLite, browser storage,
 logs or agent prompts. SQLite contains account hashes, job metadata and raw
-results (maximum 10 MiB, one-hour expiry after completion). Its PVC and bot connection Secrets are
+results (maximum 1 MiB per batch, seven-day retention after completion).
+A run covers up to ten years in initial seven-day ranges; timeout or size failures
+split a range until one day. Other failures pause the run for explicit resume.
+The reaper progresses jobs even when no browser polls. Its PVC and bot connection Secrets are
 persistent; deleting the namespace destroys them. Cluster administrators retain
 access to these resources. No encryption-at-rest guarantee is made by this code.
 Jobs have no service-account token and cannot launch other jobs.

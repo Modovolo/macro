@@ -33,6 +33,7 @@ const actions = [
 ] as const;
 
 export default function DiscordArchive() {
+  const [selectedBatch, setSelectedBatch] = createSignal<string>();
   const [months, setMonths] = createSignal<DiscordMonth[]>([]);
   const [skipped, setSkipped] = createSignal(0);
   const [busy, setBusy] = createSignal(false);
@@ -40,8 +41,8 @@ export default function DiscordArchive() {
   const [saved, setSaved] = createSignal<Record<string, string>>({});
   async function read(file: File) {
     if (busy()) return;
+    setSelectedBatch('file:' + crypto.randomUUID());
     setMonths([]);
-    setSaved({});
     setError(undefined);
     setSkipped(0);
     if (file.size > 10 * 1024 * 1024) {
@@ -62,19 +63,26 @@ export default function DiscordArchive() {
       setBusy(false);
     }
   }
-  function loadExport(raw: string) {
+  function loadExport(batchId: string, raw: string) {
+    setSelectedBatch(batchId);
+    setMonths([]);
+    setError(undefined);
     try {
       const result = parseDiscordArchive(raw);
       setMonths(result.months);
       setSkipped(result.skipped);
-      setSaved({});
       setError(result.months.length ? undefined : 'crm.discordNoText');
     } catch {
       setError('crm.discordInvalid');
     }
   }
   async function save(group: DiscordMonth) {
-    if (group.exceedsSaveLimit || busy() || saved()[group.month]) return;
+    if (
+      group.exceedsSaveLimit ||
+      busy() ||
+      saved()[[selectedBatch() ?? 'file', group.month].join(':')]
+    )
+      return;
     setBusy(true);
     setError(undefined);
     try {
@@ -86,7 +94,10 @@ export default function DiscordArchive() {
         })
       );
       if (!id) throw new Error('Save failed');
-      setSaved({ ...saved(), [group.month]: id });
+      setSaved({
+        ...saved(),
+        [[selectedBatch() ?? 'file', group.month].join(':')]: id,
+      });
     } catch {
       setError('crm.discordSaveFailed');
     } finally {
@@ -96,7 +107,22 @@ export default function DiscordArchive() {
   return (
     <section class="min-h-0 flex-1 overflow-y-auto p-5">
       <div class="mx-auto flex max-w-3xl flex-col gap-4">
-        <ExportPanel disabled={busy()} onArchive={loadExport} />
+        <ExportPanel
+          disabled={busy()}
+          onArchive={loadExport}
+          canReleaseBatch={(batchId) =>
+            selectedBatch() === batchId &&
+            months().every((group) =>
+              Boolean(saved()[[batchId, group.month].join(':')])
+            )
+          }
+          onBatchReleased={(batchId) => {
+            if (selectedBatch() === batchId) {
+              setSelectedBatch(undefined);
+              setMonths([]);
+            }
+          }}
+        />
         <label class="flex flex-col gap-2 text-sm font-medium">
           {t('crm.discordChoose')}
           <input
@@ -134,7 +160,9 @@ export default function DiscordArchive() {
               </Show>
               <div>
                 <Show
-                  when={saved()[group.month]}
+                  when={
+                    saved()[[selectedBatch() ?? 'file', group.month].join(':')]
+                  }
                   fallback={
                     <Button
                       disabled={busy() || group.exceedsSaveLimit}
