@@ -59,6 +59,11 @@ audience, verified email and service-account email; keep the rest of the site
 behind Keycloak. Grant Gmail's publisher account permission on the topic and
 Pub/Sub permission to mint tokens for the push identity.
 
+macrod pairs and connects with its own bearer token, so route `macro-macrod`
+exempts only its paths from Keycloak: pairing create/claim, `/dss/harnesses/me`,
+the trigger event stream and `/agent-harness/runtime/ws`. Pairing approval stays
+behind login. Point macrod's `[macro]` URLs at `https://macro.modovolo.com`.
+
 The inbox's up-to-date status reflects backfill completion and account health,
 not whether push notifications are arriving. Check subscription delivery
 errors and the gateway policy if new messages stop syncing.

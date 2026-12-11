@@ -128,6 +128,39 @@ spec:
                 values: [macro-gmail-push@modovoloproject.iam.gserviceaccount.com]
         cel: "metadata.filter_metadata['envoy.filters.http.jwt_authn']['google']['email_verified'] == true"
 ---
+# macrod (crates/coding_agent_worker) authenticates with its pairing token, not
+# the interactive login. Only the daemon's own paths skip the login; the
+# services check the token. Pairing lookup and approval stay behind login.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: macro-macrod
+  namespace: macro
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: macro
+  hostnames: [macro.modovolo.com]
+  rules:
+    - matches:
+        - path: {type: Exact, value: /dss/harness-pairings}
+          method: POST
+        - path: {type: RegularExpression, value: "/dss/harness-pairings/[^/]+/claim"}
+          method: POST
+        - path: {type: PathPrefix, value: /dss/harnesses/me}
+      backendRefs:
+        - {name: proxy, port: 8090}
+      timeouts: {request: 60s}
+    # Long-lived: the trigger event stream and the runtime WebSocket.
+    - matches:
+        - path: {type: Exact, value: /dss/webhook/events/stream}
+          method: GET
+        - path: {type: Exact, value: /agent-harness/runtime/ws}
+      backendRefs:
+        - {name: proxy, port: 8090}
+      timeouts: {request: 0s}
+---
 # LiveKit's server API: pods only (10.2.0.0/16, the pod network). See macro-livekit-api
 # SecurityPolicy below.
 apiVersion: gateway.networking.k8s.io/v1
@@ -231,6 +264,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: macro
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: macro-macrod
   timeout:
     http:
       streamIdleTimeout: 3600s
