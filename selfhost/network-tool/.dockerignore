@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!requirements.txt
+!protocol.py
+!server.py
+!collector.py

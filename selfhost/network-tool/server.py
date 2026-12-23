@@ -87,6 +87,16 @@ class StatusService:
     def dispatch(self, environ):
         path = environ.get("PATH_INFO", "")
         method = environ.get("REQUEST_METHOD")
+        if path in ("/healthz", "/readyz"):
+            if method != "GET":
+                return 405, {"error": "method not allowed"}
+            if path == "/readyz":
+                try:
+                    with closing(self.connect()) as db:
+                        db.execute("SELECT 1 FROM snapshots LIMIT 1").fetchone()
+                except sqlite3.Error:
+                    return 503, {"status": "unavailable"}
+            return 200, {"status": "ok"}
         if path == "/network/status":
             if method != "GET":
                 return 405, {"error": "method not allowed"}

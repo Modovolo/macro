@@ -68,6 +68,16 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(len(self.status()["devices"]), 4)
         self.assertEqual(self.request("/mcp", READ)[0], 404)
 
+    def test_probes_do_not_expose_inventory(self):
+        self.post()
+        for path in ("/healthz", "/readyz"):
+            self.assertEqual(self.request(path), (200, {"status": "ok"}))
+            self.assertEqual(self.request(path, method="POST")[0], 405)
+        import sqlite3
+        with patch.object(self.app, "connect", side_effect=sqlite3.OperationalError):
+            self.assertEqual(self.request("/readyz"), (503, {"status": "unavailable"}))
+            self.assertEqual(self.request("/healthz"), (200, {"status": "ok"}))
+
     def test_persistence_replacement_and_freshness(self):
         with patch("server.time.time", return_value=1000):
             self.assertEqual(self.post()[0], 200)

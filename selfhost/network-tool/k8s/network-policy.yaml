@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-macro-reader
+spec:
+  podSelector:
+    matchLabels:
+      app: network-tool
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: macro
+          podSelector:
+            matchLabels:
+              app: agent-harness-service
+      ports:
+        - protocol: TCP
+          port: 8080

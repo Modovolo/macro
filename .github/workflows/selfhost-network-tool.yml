@@ -1,0 +1,49 @@
+name: "selfhost: build network tool"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-network-tool
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.repository.fork && github.ref == 'refs/heads/selfhost'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'jmarji' }}/macro-network-tool
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test protocol and service
+        working-directory: selfhost/network-tool
+        run: python3 -m unittest -v
+      - name: Build image
+        run: docker build --pull --tag "$IMAGE:$GITHUB_SHA" selfhost/network-tool
+      - name: Smoke test restricted container
+        run: |
+          docker run -d --name network-tool-test --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp --tmpfs /data:uid=10001,gid=10001,mode=0700 \
+            -e NETWORK_READ_TOKEN=rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr \
+            -e 'NETWORK_AGENT_TOKENS={"test":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' \
+            -p 127.0.0.1:18080:8080 "$IMAGE:$GITHUB_SHA"
+          trap 'docker rm -f network-tool-test >/dev/null' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:18080/readyz
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/network/status)" = 401
+      - name: Publish image
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          trap 'docker logout docker.io >/dev/null' EXIT
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          digest_ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          printf 'Published `%s`\n\nDeploy by digest: `%s`\n' "$IMAGE:$GITHUB_SHA" "$digest_ref" >> "$GITHUB_STEP_SUMMARY"
