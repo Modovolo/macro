@@ -44,6 +44,8 @@ ENV_OVERRIDES = {
     # Compose-only bits that make no sense in k8s.
     "COMPOSE_PROJECT_NAME": "macro",
     "FUSIONAUTH_PUBLIC_URL": AUTH_ORIGIN,
+    # The print fleet the Fleet page shows. Users connect it as an MCP server.
+    "FLEET_MCP_URL": "https://fleet.modovolo.com/api/mcp",
 }
 # Upstream points these at its Gmail emulator; unset, services use real Google.
 ENV_DROP = re.compile(r"OVERRIDE_GMAIL_API_URL|OVERRIDE_GOOGLE_(?!GENERATIVE_AI).*")
@@ -188,6 +190,17 @@ def render_caddyfile() -> None:
     text = text.replace(":8090 {", """:8090 {
     handle_path /discord-export/* {
         reverse_proxy discord-export.macro-discord-export.svc:80
+    }
+    # Private project index. The blocks below answer any origin with CORS, so
+    # refuse cross-origin reads here: same-origin GETs send no Origin.
+    handle_path /project-dex-data/* {
+        @cross_origin header Origin *
+        respond @cross_origin 403
+        rewrite * /dex{uri}
+        reverse_proxy portal-web.portal.svc:80 {
+            header_up -Cookie
+            header_up -Authorization
+        }
     }""", 1)
     # Real client IPs come from the ingress.
     text = text.replace("    admin off\n", "    admin off\n    servers {\n        trusted_proxies static private_ranges\n    }\n", 1)

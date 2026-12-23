@@ -66,6 +66,7 @@ secretGenerator:
       - "ENVIRONMENT=local"
       - "EXTERNAL_EGRESS_BASE_URL=http://localhost:8102"
       - "FIREWORK_API_KEY=local-firework-key"
+      - "FLEET_MCP_URL=https://fleet.modovolo.com/api/mcp"
       - "FRONTEND_ORIGIN=https://macro.modovolo.com"
       - "FRONTEND_PORT=8090"
       - "FUSIONAUTH_BASE_URL=http://fusionauth:9011"

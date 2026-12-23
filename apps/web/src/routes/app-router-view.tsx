@@ -62,12 +62,14 @@ import {
   EmailDetailRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
+  FleetRouteView,
   FoldersRouteView,
   FormRespondRoutePage,
   ForYouRouteView,
   HomeEntityDetailRouteView,
   MailRouteView,
   MeetingRouter,
+  NetworkRouteView,
   NotFound,
   NotificationsCalendarRouteView,
   NotificationsRouteView,
@@ -75,6 +77,7 @@ import {
   PipelinesRouteView,
   PrDetailRouteView,
   ProjectDetailRouteView,
+  ProjectDexRouteView,
   ProjectTaskRouteView,
   RecentRouteView,
   ReviewsPrDetailRouteView,
@@ -154,6 +157,8 @@ import {
   emailThreadRoute,
   externalChatRoute,
   externalRoute,
+  fleetJobRoute,
+  fleetSplitRoute,
   foldersRoute,
   formRespondRoute,
   forYouRoute,
@@ -172,6 +177,7 @@ import {
   loginRoute,
   meetRoute,
   mobileEmailSignupRoute,
+  networkSplitRoute,
   notFoundRoute,
   notificationsCalendarRoute,
   notificationsRoute,
@@ -180,6 +186,9 @@ import {
   pipelinesSplitRoute,
   prDetailRoute,
   projectDetailRoute,
+  projectDexEntryRoute,
+  projectDexProjectRoute,
+  projectDexSplitRoute,
   projectTaskRoute,
   publicBookingRoute,
   publicRoute,
@@ -477,6 +486,17 @@ export function appRouteElements(): JSX.Element {
           definition={pipelinesSplitRoute}
           component={PipelinesRouteView}
         />
+        <Route definition={networkSplitRoute} component={NetworkRouteView} />
+        <Route definition={fleetSplitRoute} component={FleetRouteView}>
+          <Route definition={fleetJobRoute} />
+        </Route>
+        <Route
+          definition={projectDexSplitRoute}
+          component={ProjectDexRouteView}
+        >
+          <Route definition={projectDexProjectRoute} />
+          <Route definition={projectDexEntryRoute} />
+        </Route>
         <Route
           definition={bookingLinksRoute}
           component={BookingLinksRouteView}

@@ -12,6 +12,17 @@
     handle_path /discord-export/* {
         reverse_proxy discord-export.macro-discord-export.svc:80
     }
+    # Private project index. The blocks below answer any origin with CORS, so
+    # refuse cross-origin reads here: same-origin GETs send no Origin.
+    handle_path /project-dex-data/* {
+        @cross_origin header Origin *
+        respond @cross_origin 403
+        rewrite * /dex{uri}
+        reverse_proxy portal-web.portal.svc:80 {
+            header_up -Cookie
+            header_up -Authorization
+        }
+    }
     # Caddy requires the block body on its own lines (no single-line `{ ... }`).
     header {
         Set-Cookie "^([^=;]*)=" "macro-macro--$1="

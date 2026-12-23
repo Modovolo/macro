@@ -83,6 +83,7 @@ members = [
   "crates/models_forms",
   "crates/embedding",
   "crates/image_generation",
+  "crates/print_fleet",
   "crates/web_search",
   "crates/dictation",
   "crates/email_api_client",

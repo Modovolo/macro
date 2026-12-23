@@ -827,6 +827,11 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         connectors_state: connectors::inbound::axum_router::ConnectorsRouterState::new(
             composed.connectors.clone(),
             composed.catalog.clone(),
+            authorization_state.clone(),
+        ),
+        network_state: Default::default(),
+        fleet_state: print_fleet::inbound::axum_router::FleetRouterState::new(
+            print_fleet::outbound::mcp::McpPrintFleet::new(composed.connectors.clone(), None),
             authorization_state,
         ),
         callbacks_state: connectors::inbound::callbacks::CallbacksState::new(

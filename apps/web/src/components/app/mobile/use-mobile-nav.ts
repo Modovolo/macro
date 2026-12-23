@@ -28,6 +28,9 @@ export type MobileDockNavId =
   | 'booking-links'
   | 'external'
   | 'discord-archive'
+  | 'fleet'
+  | 'project-dex'
+  | 'network'
   | 'passwords'
   | 'settings';
 

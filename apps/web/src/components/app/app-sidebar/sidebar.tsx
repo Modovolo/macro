@@ -49,12 +49,15 @@ import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import ArrowsOutIcon from '@icon/system/regular/arrows-out.svg';
 import BellIcon from '@icon/system/regular/bell.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import SplitIcon from '@icon/system/regular/columns.svg';
 import HomeIcon from '@icon/system/regular/house.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PrinterIcon from '@icon/system/regular/printer.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
+import NetworkIcon from '@icon/system/regular/share-network.svg';
 import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { crmAccessAllowed } from '@service-storage/crm-access-authority';
@@ -217,6 +220,36 @@ const SIDEBAR_LINKS = [
     icon: getIconConfig('channel').icon,
     hotkey: 'j',
     hotkeyToken: TOKENS.sidebar.goTo.discordArchive,
+  },
+  {
+    id: 'fleet',
+    get label() {
+      return t('fleet.title');
+    },
+    href: '/fleet',
+    icon: PrinterIcon,
+    hotkey: 'm',
+    hotkeyToken: TOKENS.sidebar.goTo.fleet,
+  },
+  {
+    id: 'project-dex',
+    get label() {
+      return t('projectDex.title');
+    },
+    href: '/project-dex',
+    icon: BookOpenIcon,
+    hotkey: 'k',
+    hotkeyToken: TOKENS.sidebar.goTo.projectDex,
+  },
+  {
+    id: 'network',
+    get label() {
+      return t('network.title');
+    },
+    href: '/network',
+    icon: NetworkIcon,
+    hotkey: 'w',
+    hotkeyToken: TOKENS.sidebar.goTo.network,
   },
   {
     id: 'pipelines',

@@ -2281,6 +2281,365 @@
         }
       }
     },
+    "/fleet": {
+      "get": {
+        "tags": ["fleet"],
+        "summary": "The person's printers and print jobs, or how they stand with the fleet\nwhen it is not connected.",
+        "operationId": "get_fleet",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fleet/jobs/{job_id}": {
+      "get": {
+        "tags": ["fleet"],
+        "summary": "One print job: its plan, slice, printer and log.",
+        "operationId": "get_fleet_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "The print job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not connected, or the fleet refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fleet/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": ["fleet"],
+        "summary": "Stop a job before it prints. A running print is stopped at the machine.",
+        "operationId": "cancel_fleet_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "The print job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not connected, or the fleet refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fleet/jobs/{job_id}/send": {
+      "post": {
+        "tags": ["fleet"],
+        "summary": "Upload a sliced job to a printer. Nothing moves.",
+        "operationId": "send_fleet_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "The print job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendFleetJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not connected, or the fleet refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fleet/jobs/{job_id}/start": {
+      "post": {
+        "tags": ["fleet"],
+        "summary": "Start the print. A real machine moves: the web asks the person first.",
+        "operationId": "start_fleet_job",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "The print job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not connected, or the fleet refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": ["health"],
@@ -6100,6 +6459,73 @@
           "swf"
         ]
       },
+      "FleetOverview": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "This deployment names no fleet.",
+            "required": ["status"],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["not_configured"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The person has not connected the fleet, or turned the connection off.",
+            "required": ["server_url", "status"],
+            "properties": {
+              "server_url": {
+                "type": "string",
+                "description": "The address to add as a custom server."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["not_connected"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The person's sign-in to the fleet no longer works.",
+            "required": ["status"],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["needs_sign_in"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Connected.",
+            "required": ["printers", "jobs", "status"],
+            "properties": {
+              "jobs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PrintJobSummary"
+                },
+                "description": "Their print jobs, newest first."
+              },
+              "printers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Printer"
+                },
+                "description": "Printers the person can use."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["connected"]
+              }
+            }
+          }
+        ],
+        "description": "Where the person stands with the fleet, and what it holds when connected."
+      },
       "FreeTierModel": {
         "type": "string",
         "description": "A `provider/model` id every user may request without professional features.",
@@ -6644,6 +7070,34 @@
         "type": "string",
         "description": "Where an import entity was first staged from. Provenance only — never a\nvisibility filter.",
         "enum": ["onboarding", "chat", "archive", "manual"]
+      },
+      "JobPrinter": {
+        "type": "object",
+        "description": "The printer a job was sent to.",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The printer's name."
+          },
+          "progress": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Percent printed."
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "What the printer last reported about this print."
+          },
+          "time_remaining": {
+            "type": ["string", "null"],
+            "description": "Time left, as text."
+          }
+        }
       },
       "JwtPayload": {
         "type": "object",
@@ -7660,6 +8114,25 @@
         "description": "Lifecycle of the onboarding flow itself.",
         "enum": ["active", "completed"]
       },
+      "PartGeometry": {
+        "type": "object",
+        "description": "A mesh's measurements.",
+        "properties": {
+          "size_mm": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Width, depth and height in millimetres, as modelled."
+          },
+          "volume_mm3": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Volume in cubic millimetres."
+          }
+        }
+      },
       "PatchChatRequest": {
         "type": "object",
         "description": "Request body for patching a chat.",
@@ -7724,6 +8197,279 @@
             "type": "number",
             "format": "float",
             "description": "Total cost (USD)."
+          }
+        }
+      },
+      "PrintJob": {
+        "type": "object",
+        "description": "Everything about one job.",
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "request",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it was created, RFC 3339."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "What went wrong, for a failed job."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintJobEvent"
+            },
+            "description": "What happened, oldest first."
+          },
+          "geometry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartGeometry",
+                "description": "The measured mesh, once analysed."
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The job's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The part's name."
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrintPlan",
+                "description": "The chosen orientation and settings, once planned."
+              }
+            ]
+          },
+          "printer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobPrinter",
+                "description": "The printer it was sent to."
+              }
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/PrintRequest",
+            "description": "What was asked for."
+          },
+          "slice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SliceState",
+                "description": "Slicing progress and result."
+              }
+            ]
+          },
+          "stage": {
+            "$ref": "#/components/schemas/PrintJobStage",
+            "description": "Where it is now."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "When it last changed, RFC 3339."
+          }
+        }
+      },
+      "PrintJobEvent": {
+        "type": "object",
+        "description": "One entry of a job's log.",
+        "required": ["at", "stage", "message"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When it happened, RFC 3339."
+          },
+          "message": {
+            "type": "string",
+            "description": "What happened."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/PrintJobStage",
+            "description": "The stage the job was in."
+          }
+        }
+      },
+      "PrintJobStage": {
+        "type": "string",
+        "description": "How far a part is from mesh to finished print.",
+        "enum": [
+          "received",
+          "analyzing",
+          "planning",
+          "slicing",
+          "sliced",
+          "sending",
+          "on_printer",
+          "printing",
+          "complete",
+          "failed",
+          "cancelled",
+          "unknown"
+        ]
+      },
+      "PrintJobSummary": {
+        "type": "object",
+        "description": "One row of the job list.",
+        "required": ["id", "name", "stage", "created_at", "updated_at"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "When it was created, RFC 3339."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "What went wrong, for a failed job."
+          },
+          "estimated_time": {
+            "type": ["string", "null"],
+            "description": "The slicer's print time estimate, as text."
+          },
+          "id": {
+            "type": "string",
+            "description": "The job's id."
+          },
+          "material": {
+            "type": ["string", "null"],
+            "description": "The material asked for."
+          },
+          "name": {
+            "type": "string",
+            "description": "The part's name."
+          },
+          "print_progress": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Percent printed."
+          },
+          "printer": {
+            "type": ["string", "null"],
+            "description": "The printer it was sent to."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/PrintJobStage",
+            "description": "Where it is now."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "When it last changed, RFC 3339."
+          }
+        }
+      },
+      "PrintPlan": {
+        "type": "object",
+        "description": "How a part will be printed, and why.",
+        "properties": {
+          "changed": {
+            "type": "object",
+            "description": "Settings that differ from the presets, by the fleet's setting key.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "engine_settings": {
+            "type": "object",
+            "description": "Slicer engine options set on top, by engine key.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "orientation": {
+            "type": ["string", "null"],
+            "description": "Which model axis points up."
+          },
+          "rationale": {
+            "type": ["string", "null"],
+            "description": "The planner's reasons."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What to check before printing."
+          }
+        }
+      },
+      "PrintRequest": {
+        "type": "object",
+        "description": "What the person or agent who submitted a part asked for.",
+        "properties": {
+          "material": {
+            "type": ["string", "null"],
+            "description": "The material."
+          },
+          "part_context": {
+            "type": ["string", "null"],
+            "description": "What the part is for: loads, fits, finish."
+          },
+          "quality": {
+            "type": ["string", "null"],
+            "description": "The quality preset."
+          }
+        }
+      },
+      "Printer": {
+        "type": "object",
+        "description": "A printer the person can use.",
+        "required": ["id", "name"],
+        "properties": {
+          "filename": {
+            "type": ["string", "null"],
+            "description": "The file it is printing."
+          },
+          "id": {
+            "type": "string",
+            "description": "The printer's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The printer's name."
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Whether it is connected to the fleet now."
+          },
+          "progress": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Percent of the current print that is done."
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "What it reports it is doing, such as `standby` or `printing`."
+          },
+          "time_remaining": {
+            "type": ["string", "null"],
+            "description": "Time left in the current print, as text."
           }
         }
       },
@@ -7913,6 +8659,17 @@
           "stream_id": {
             "type": "string",
             "description": "The stream ID that will receive the response chunks (same as message_id)"
+          }
+        }
+      },
+      "SendFleetJobRequest": {
+        "type": "object",
+        "description": "The printer to send a job to.",
+        "required": ["printer_id"],
+        "properties": {
+          "printer_id": {
+            "type": "string",
+            "description": "A printer's id from `GET /fleet`."
           }
         }
       },
@@ -8150,6 +8907,50 @@
           "name": {
             "type": "string",
             "description": "Display name or Slack handle."
+          }
+        }
+      },
+      "SliceResult": {
+        "type": "object",
+        "description": "What the slicer produced.",
+        "properties": {
+          "estimated_time_formatted": {
+            "type": ["string", "null"],
+            "description": "Print time estimate, as text."
+          },
+          "layer_count": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Layers in the print.",
+            "minimum": 0
+          }
+        }
+      },
+      "SliceState": {
+        "type": "object",
+        "description": "Slicing progress and result.",
+        "properties": {
+          "gcode_bytes": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Size of the G-code file.",
+            "minimum": 0
+          },
+          "progress": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "Percent sliced."
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SliceResult",
+                "description": "The slicer's summary, once sliced."
+              }
+            ]
           }
         }
       },

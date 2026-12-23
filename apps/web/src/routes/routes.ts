@@ -819,6 +819,46 @@ export const pipelinesSplitRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'pipelines' }),
 });
 
+/** One print job, in place of the fleet's lists. */
+export const fleetJobRoute = defineRoute({
+  id: 'fleet-job',
+  path: ':jobId',
+  params: z.object({ jobId: z.string().min(1) }),
+});
+
+/** 3D printers and print jobs, through the person's fleet connection. */
+export const fleetSplitRoute = defineRoute({
+  id: 'view-fleet',
+  path: 'fleet',
+  claim: () => ({ namespace: 'component', id: 'fleet' }),
+});
+
+export const projectDexEntryRoute = defineRoute({
+  id: 'project-dex-entry',
+  path: ':project/:entry',
+  params: z.object({ project: z.string().min(1), entry: z.string().min(1) }),
+});
+
+export const projectDexProjectRoute = defineRoute({
+  id: 'project-dex-project',
+  path: ':project',
+  params: z.object({ project: z.string().min(1) }),
+});
+
+/** A browsable index of what each hardware repository contains. */
+export const projectDexSplitRoute = defineRoute({
+  id: 'view-project-dex',
+  path: 'project-dex',
+  claim: () => ({ namespace: 'component', id: 'project-dex' }),
+});
+
+/** Read-only network inventory and connections reported by agents. */
+export const networkSplitRoute = defineRoute({
+  id: 'view-network',
+  path: 'network',
+  claim: () => ({ namespace: 'component', id: 'network' }),
+});
+
 /** A shareable external chat (any provider) in External's main pane, with no channel or legacy block. */
 export const externalChatRoute = defineRoute({
   info: OPEN_TO_AGENTS,

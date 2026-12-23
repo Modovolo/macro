@@ -38,6 +38,7 @@ import type {
   ErrorBody,
   ErrorResponse,
   ExplicitMemory,
+  FleetOverview,
   GenerateImageErrorBody,
   GenerateImageRequest,
   GenerateImageResponse,
@@ -62,6 +63,7 @@ import type {
   OnboardingRow,
   OnboardingState,
   PatchChatRequest,
+  PrintJob,
   ReadActivityResponse,
   ReadMyActivityParams,
   RejectToolCallRequest,
@@ -70,6 +72,7 @@ import type {
   SendChatMessageResponse,
   SendConfirmedEmail200,
   SendConfirmedEmailBody,
+  SendFleetJobRequest,
   SetPricingRequest,
   SkillContentResponse,
   SkillErrorBody,
@@ -2460,6 +2463,344 @@ export const sendConfirmedEmail = async (
     status: res.status,
     headers: res.headers,
   } as sendConfirmedEmailResponse;
+};
+
+/**
+ * @summary The person's printers and print jobs, or how they stand with the fleet
+when it is not connected.
+ */
+export type getFleetResponse200 = {
+  data: FleetOverview;
+  status: 200;
+};
+
+export type getFleetResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getFleetResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type getFleetResponseSuccess = getFleetResponse200 & {
+  headers: Headers;
+};
+export type getFleetResponseError = (
+  | getFleetResponse401
+  | getFleetResponse502
+) & {
+  headers: Headers;
+};
+
+export type getFleetResponse = getFleetResponseSuccess | getFleetResponseError;
+
+export const getGetFleetUrl = () => {
+  return `/fleet`;
+};
+
+export const getFleet = async (
+  options?: RequestInit
+): Promise<getFleetResponse> => {
+  const res = await fetch(getGetFleetUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getFleetResponse['data'] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getFleetResponse;
+};
+
+/**
+ * @summary One print job: its plan, slice, printer and log.
+ */
+export type getFleetJobResponse200 = {
+  data: PrintJob;
+  status: 200;
+};
+
+export type getFleetJobResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getFleetJobResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type getFleetJobResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type getFleetJobResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type getFleetJobResponseSuccess = getFleetJobResponse200 & {
+  headers: Headers;
+};
+export type getFleetJobResponseError = (
+  | getFleetJobResponse401
+  | getFleetJobResponse404
+  | getFleetJobResponse409
+  | getFleetJobResponse502
+) & {
+  headers: Headers;
+};
+
+export type getFleetJobResponse =
+  | getFleetJobResponseSuccess
+  | getFleetJobResponseError;
+
+export const getGetFleetJobUrl = (jobId: string) => {
+  return `/fleet/jobs/${jobId}`;
+};
+
+export const getFleetJob = async (
+  jobId: string,
+  options?: RequestInit
+): Promise<getFleetJobResponse> => {
+  const res = await fetch(getGetFleetJobUrl(jobId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getFleetJobResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getFleetJobResponse;
+};
+
+/**
+ * @summary Stop a job before it prints. A running print is stopped at the machine.
+ */
+export type cancelFleetJobResponse200 = {
+  data: PrintJob;
+  status: 200;
+};
+
+export type cancelFleetJobResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type cancelFleetJobResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type cancelFleetJobResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type cancelFleetJobResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type cancelFleetJobResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type cancelFleetJobResponseSuccess = cancelFleetJobResponse200 & {
+  headers: Headers;
+};
+export type cancelFleetJobResponseError = (
+  | cancelFleetJobResponse401
+  | cancelFleetJobResponse403
+  | cancelFleetJobResponse404
+  | cancelFleetJobResponse409
+  | cancelFleetJobResponse502
+) & {
+  headers: Headers;
+};
+
+export type cancelFleetJobResponse =
+  | cancelFleetJobResponseSuccess
+  | cancelFleetJobResponseError;
+
+export const getCancelFleetJobUrl = (jobId: string) => {
+  return `/fleet/jobs/${jobId}/cancel`;
+};
+
+export const cancelFleetJob = async (
+  jobId: string,
+  options?: RequestInit
+): Promise<cancelFleetJobResponse> => {
+  const res = await fetch(getCancelFleetJobUrl(jobId), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: cancelFleetJobResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as cancelFleetJobResponse;
+};
+
+/**
+ * @summary Upload a sliced job to a printer. Nothing moves.
+ */
+export type sendFleetJobResponse200 = {
+  data: PrintJob;
+  status: 200;
+};
+
+export type sendFleetJobResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type sendFleetJobResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type sendFleetJobResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type sendFleetJobResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type sendFleetJobResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type sendFleetJobResponseSuccess = sendFleetJobResponse200 & {
+  headers: Headers;
+};
+export type sendFleetJobResponseError = (
+  | sendFleetJobResponse401
+  | sendFleetJobResponse403
+  | sendFleetJobResponse404
+  | sendFleetJobResponse409
+  | sendFleetJobResponse502
+) & {
+  headers: Headers;
+};
+
+export type sendFleetJobResponse =
+  | sendFleetJobResponseSuccess
+  | sendFleetJobResponseError;
+
+export const getSendFleetJobUrl = (jobId: string) => {
+  return `/fleet/jobs/${jobId}/send`;
+};
+
+export const sendFleetJob = async (
+  jobId: string,
+  sendFleetJobRequest: SendFleetJobRequest,
+  options?: RequestInit
+): Promise<sendFleetJobResponse> => {
+  const res = await fetch(getSendFleetJobUrl(jobId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sendFleetJobRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: sendFleetJobResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as sendFleetJobResponse;
+};
+
+/**
+ * @summary Start the print. A real machine moves: the web asks the person first.
+ */
+export type startFleetJobResponse200 = {
+  data: PrintJob;
+  status: 200;
+};
+
+export type startFleetJobResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type startFleetJobResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type startFleetJobResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type startFleetJobResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type startFleetJobResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type startFleetJobResponseSuccess = startFleetJobResponse200 & {
+  headers: Headers;
+};
+export type startFleetJobResponseError = (
+  | startFleetJobResponse401
+  | startFleetJobResponse403
+  | startFleetJobResponse404
+  | startFleetJobResponse409
+  | startFleetJobResponse502
+) & {
+  headers: Headers;
+};
+
+export type startFleetJobResponse =
+  | startFleetJobResponseSuccess
+  | startFleetJobResponseError;
+
+export const getStartFleetJobUrl = (jobId: string) => {
+  return `/fleet/jobs/${jobId}/start`;
+};
+
+export const startFleetJob = async (
+  jobId: string,
+  options?: RequestInit
+): Promise<startFleetJobResponse> => {
+  const res = await fetch(getStartFleetJobUrl(jobId), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: startFleetJobResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as startFleetJobResponse;
 };
 
 /**
