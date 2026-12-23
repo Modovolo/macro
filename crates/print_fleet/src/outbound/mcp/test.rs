@@ -1,7 +1,7 @@
 use super::*;
 use crate::domain::models::PrintJobStage;
-use connectors::fake::{FakeConnection, FakeConnectors};
-use macro_user_id::cowlike::CowLike as _;
+use connectors_outbound::fake::{FakeConnection, FakeConnectors};
+use cowlike::CowLike as _;
 
 const FLEET: &str = "https://fleet.example.com/api/mcp";
 const TOOLS: [&str; 2] = ["list_printers", "list_print_jobs"];

@@ -13,9 +13,9 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use macro_authorization::{
-    MacroAuthorizationExtractor, MacroAuthorizationService, MacroAuthorizationState, UserOnly,
-    is_program_run,
+use macro_authorization_core::ports::MacroAuthorizationService;
+use macro_authorization_inbound::{
+    MacroAuthorizationExtractor, MacroAuthorizationState, UserOnly, is_program_run,
 };
 use macro_user_id::user_id::MacroUserIdStr;
 use model_error_response::ErrorResponse;

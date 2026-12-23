@@ -15,5 +15,5 @@ Never persist raw exports in browser storage or telemetry. Agent actions open
 unsent drafts; importing doesn't mutate CRM records.
 
 Checks: web check, core archive tests, CRM architecture tests, and the Discord
-workflow in `crm/browser-test/member-access` (desktop and phone). That fixture
+workflow in `tests/functional/discord-archive.spec.ts`. That fixture
 replaces document creation and agent handoff, not parsing or UI.

@@ -16,6 +16,7 @@ import { fieldsSchema, type Submission } from './core/input';
 
 const mocks = vi.hoisted(() => ({
   attachments: [] as object[],
+  catalog: [] as { id: string; name: string }[],
   replace: vi.fn(),
   session: vi.fn(),
   history: vi.fn(),
@@ -27,6 +28,9 @@ const mocks = vi.hoisted(() => ({
   definitionsWait: vi.fn<() => Promise<void>>(),
   accountCurrent: true,
   referencesUnavailable: false,
+  chatDefault: undefined as { agentId: string; model?: string } | undefined,
+  defaultsSettled: true,
+  rosterLoading: false,
   saveEmail: vi.fn(),
   deleteEmail: vi.fn(),
   sendEmail: vi.fn(),
@@ -35,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   dm: vi.fn(),
   group: vi.fn(),
   message: vi.fn(),
+  timeZone: 'UTC',
 }));
 vi.mock('@service-storage/websocket', () => ({
   storageWS: { reconnectIfDisconnected: vi.fn() },
@@ -51,7 +56,10 @@ vi.mock('@app/signal/splitLayout', () => ({
 }));
 vi.mock('@components/app/split-layout/layout', () => ({
   useSplitLayout: () => ({
-    openWithSplit: (content: unknown) => mocks.replace({ next: content }),
+    openWithSplit: (content: unknown) => {
+      mocks.replace({ next: content });
+      return { status: 'opened' };
+    },
   }),
 }));
 vi.mock('@app/lib/analytics/posthog', () => ({
@@ -87,13 +95,27 @@ vi.mock('@app/features/block-agent/context/pending-session', () => ({
 }));
 vi.mock('@app/features/agents-view/queries/agent-roster-source', () => ({
   createAgentRosterSource: () => ({
-    roster: () => [{ id: 'macro', kind: 'agent', name: 'Macro' }],
+    roster: () => [
+      { id: 'macro', kind: 'agent', name: 'Macro' },
+      { id: 'writer', botId: 'writer', kind: 'agent', name: 'Writer' },
+    ],
+    loading: () => mocks.rosterLoading,
+  }),
+}));
+vi.mock('@app/features/agents-view/queries/conversation-defaults', () => ({
+  createConversationDefaults: () => ({
+    enabled: () => true,
+    loaded: () => mocks.defaultsSettled,
+    settled: () => mocks.defaultsSettled,
+    defaults: () => ({ chat: mocks.chatDefault }),
+    save: async () => true,
   }),
 }));
 vi.mock('@app/features/agents-view/queries/composer-models', () => ({
   createComposerModels: () => ({
-    models: () => [],
+    models: () => mocks.catalog,
     currentModel: () => undefined,
+    available: () => false,
     pending: () => false,
   }),
 }));
@@ -269,6 +291,7 @@ async function withActions<T>(
         {
           navigate: (next) => mocks.replace({ next }),
           intent: () => snapshot.intent,
+          eventTimeZone: () => mocks.timeZone,
         }
       );
       return await run(actions);
@@ -283,6 +306,7 @@ async function execute(snapshot: Submission) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.attachments = [];
+  mocks.catalog = [];
   mocks.note.mockResolvedValue({ documentId: 'note' });
   mocks.task.mockResolvedValue({ documentId: 'task' });
   mocks.taskSnapshot.mockResolvedValue({ documentId: 'task' });
@@ -291,6 +315,10 @@ beforeEach(() => {
   mocks.definitionsWait.mockResolvedValue(undefined);
   mocks.accountCurrent = true;
   mocks.referencesUnavailable = false;
+  mocks.chatDefault = undefined;
+  mocks.defaultsSettled = true;
+  mocks.rosterLoading = false;
+  mocks.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   mocks.session.mockReturnValue('session');
   mocks.saveEmail.mockResolvedValue({
     draftId: 'draft',
@@ -310,7 +338,11 @@ describe('destination adapters', () => {
         await createInputActions(
           () => input('email').fields,
           'macro|me@example.com',
-          { navigate: (next) => mocks.replace({ next }), intent: () => 'email' }
+          {
+            navigate: (next) => mocks.replace({ next }),
+            intent: () => 'email',
+            eventTimeZone: () => mocks.timeZone,
+          }
         ).connectGoogle();
         expect(mocks.connectGoogle).toHaveBeenCalledWith({
           scopes: 'gmail_and_calendar',
@@ -320,6 +352,72 @@ describe('destination adapters', () => {
         dispose();
       }
     });
+  });
+  it('starts an AI draft with no agent picked on the saved chat default', async () => {
+    mocks.chatDefault = { agentId: 'writer', model: 'writer-model' };
+    await execute(input('ai'));
+    expect(mocks.session).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botId: 'writer',
+        modelOverride: 'writer-model',
+      })
+    );
+  });
+  it('starts a saved chat default channel on its newest model', async () => {
+    mocks.chatDefault = { agentId: 'writer', model: 'channel:opus' };
+    mocks.catalog = [
+      { id: 'claude-opus-4-8', name: 'Claude Opus 4.8' },
+      { id: 'claude-opus-5', name: 'Claude Opus 5' },
+    ];
+    await execute(input('ai'));
+    expect(mocks.session).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botId: 'writer',
+        modelOverride: 'claude-opus-5',
+        modelChannel: 'opus',
+      })
+    );
+  });
+  it('waits for the saved chat default before starting a draft with no agent', async () => {
+    mocks.defaultsSettled = false;
+    const snapshot = input('ai');
+    await withActions(snapshot, async (actions) => {
+      expect(actions.validate(snapshot)).toBe('Loading models');
+    });
+    mocks.defaultsSettled = true;
+    mocks.chatDefault = { agentId: 'writer' };
+    mocks.rosterLoading = true;
+    await withActions(snapshot, async (actions) => {
+      expect(actions.validate(snapshot)).toBe('Loading models');
+    });
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
+  it('starts the agent an AI draft picked over the saved chat default', async () => {
+    mocks.chatDefault = { agentId: 'writer', model: 'writer-model' };
+    await execute(input('ai', { botId: 'macro' }));
+    expect(mocks.session).toHaveBeenCalledWith(
+      expect.objectContaining({ botId: undefined, modelOverride: undefined })
+    );
+  });
+  it('starts a channel on the newest model in the agent list', async () => {
+    mocks.catalog = [
+      { id: 'claude-opus-4-8', name: 'Claude Opus 4.8' },
+      { id: 'claude-opus-5', name: 'Claude Opus 5' },
+    ];
+    await execute(input('ai', { model: 'channel:opus' }));
+    expect(mocks.session).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelOverride: 'claude-opus-5',
+        modelChannel: 'opus',
+      })
+    );
+  });
+  it('refuses a channel the agent list cannot resolve', async () => {
+    const snapshot = input('ai', { model: 'channel:opus' });
+    await withActions(snapshot, async (actions) => {
+      expect(actions.validate(snapshot)).toBe('Could not load models');
+    });
+    expect(mocks.session).not.toHaveBeenCalled();
   });
   it('starts an agent session for AI', async () => {
     const result = await execute(input('ai'));
@@ -338,6 +436,7 @@ describe('destination adapters', () => {
       input('search', { query: 'quarterly budget' })
     );
     expect(mocks.replace).not.toHaveBeenCalled();
+    expect(result.takesKeyboard).toBe(true);
     result.open?.();
     expect(mocks.replace).toHaveBeenCalledWith({
       next: expect.objectContaining({
@@ -687,6 +786,7 @@ describe('destination adapters', () => {
           {
             navigate: (next) => mocks.replace({ next }),
             intent: () => submission.intent,
+            eventTimeZone: () => mocks.timeZone,
           }
         );
         expect(mocks.saveEmail).not.toHaveBeenCalled();
@@ -748,6 +848,7 @@ describe('destination adapters', () => {
           {
             navigate: (next) => mocks.replace({ next }),
             intent: () => submission.intent,
+            eventTimeZone: () => mocks.timeZone,
           }
         );
         actions.captureEmailEditor(editor);
@@ -781,6 +882,45 @@ describe('destination adapters', () => {
       })
     );
   });
+  it('creates a weekly event at its clock time in the account’s zone, not the device’s', async () => {
+    mocks.timeZone = 'America/New_York';
+    await execute(
+      input('calendar', {
+        start: '2026-12-07T10:00',
+        end: '2026-12-07T10:30',
+        recurrence: JSON.stringify({
+          frequency: 'WEEKLY',
+          interval: 1,
+          byDay: ['MO'],
+          ends: { kind: 'never' },
+        }),
+      })
+    );
+    expect(mocks.event).toHaveBeenCalledWith(
+      expect.objectContaining({
+        time: {
+          kind: 'timed',
+          startsAt: '2026-12-07T15:00:00.000Z',
+          endsAt: '2026-12-07T15:30:00.000Z',
+          timeZone: 'America/New_York',
+        },
+        recurrenceLines: ['RRULE:FREQ=WEEKLY;BYDAY=MO'],
+      })
+    );
+  });
+  it('asks for an event title, a start, and an end after the start before creating it', async () => {
+    const untitled = input('calendar', { title: ' ' });
+    const unscheduled = input('calendar', { start: '' });
+    const backwards = input('calendar', { end: '2026-10-10T14:00' });
+    const problems = await withActions(untitled, async (actions) =>
+      [untitled, unscheduled, backwards].map(actions.validate)
+    );
+    expect(problems).toEqual([
+      'Add a title',
+      'Enter a start date.',
+      'End time must be after the start time.',
+    ]);
+  });
   it('acknowledges an event whose committed identity is unavailable without an open action', async () => {
     mocks.event.mockResolvedValueOnce(undefined);
     const result = await execute(input('calendar'));
@@ -810,6 +950,7 @@ describe('destination adapters', () => {
           {
             navigate: (next) => mocks.replace({ next }),
             intent: () => snapshot.intent,
+            eventTimeZone: () => mocks.timeZone,
           }
         );
         actions.captureMessageMentions(() => [

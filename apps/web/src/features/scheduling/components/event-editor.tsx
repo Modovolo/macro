@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n';
+import { formatDuration } from '@core/util/duration';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg';
 import PencilSimple from '@icon/system/regular/pencil-simple.svg';
@@ -29,12 +31,13 @@ import {
   type EventDetail,
   type EventEditorStep,
 } from '../core/event-editor';
-import type {
-  AvailabilitySchedule,
-  BookingQuestion,
-  EventType,
-  EventValidationIssue,
-  SchedulingMember,
+import {
+  type AvailabilitySchedule,
+  type BookingQuestion,
+  EVENT_DURATION_MINUTES,
+  type EventType,
+  type EventValidationIssue,
+  type SchedulingMember,
 } from '../core/types';
 import { BookingAccountField } from './booking-account-field';
 import { BookingDurationInput } from './booking-duration-input';
@@ -411,10 +414,13 @@ export function EventEditor(props: EventEditorProps) {
               <BookingValueSlider
                 label="Duration"
                 value={props.draft.durationMinutes}
-                min={5}
-                max={480}
+                min={EVENT_DURATION_MINUTES.min}
+                max={EVENT_DURATION_MINUTES.max}
                 unit="min"
                 units={MINUTE_UNITS}
+                format={(minutes, unitDisplay) =>
+                  formatDuration(minutes, DEFAULT_LANGUAGE, unitDisplay)
+                }
                 sliderStep={15}
                 disabled={props.saving}
                 error={error('durationMinutes')}

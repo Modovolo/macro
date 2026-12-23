@@ -58,7 +58,7 @@ jobs:
         with:
           ref: selfhost
           fetch-depth: 0
-          filter: blob:none
+          # Full checkout: lazy fetching release objects from the fork can fail.
           token: ${{ secrets.SYNC_TOKEN }}
       - id: merge
         name: Merge the upstream release into selfhost

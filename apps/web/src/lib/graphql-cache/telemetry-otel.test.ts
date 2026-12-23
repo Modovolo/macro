@@ -12,7 +12,10 @@ vi.mock('@macro-inc/observability', () => ({
   Telemetry: { anonymousSpan, warn },
 }));
 
-import { createOtelCacheTelemetrySink } from './telemetry-otel';
+import {
+  createOtelCacheTelemetrySink,
+  emitNativeStorageResetRequired,
+} from './telemetry-otel';
 
 describe('cache OpenTelemetry sink', () => {
   beforeEach(() => {
@@ -98,7 +101,7 @@ describe('cache OpenTelemetry sink', () => {
     expect(span.end).toHaveBeenCalledOnce();
   });
 
-  it('exports the proof time and failure of a write', () => {
+  it('exports the proof time and failure of a write, and where its slices spent their time', () => {
     createOtelCacheTelemetrySink().emit({
       browserFamily: 'chromium',
       browserVersion: '152',
@@ -115,11 +118,21 @@ describe('cache OpenTelemetry sink', () => {
       queueDepth: 0,
       proofMs: 3,
       proofFailed: true,
+      prepareMs: 30,
+      slices: 3,
+      longestSliceMs: 12,
+      writeCommitMs: 25,
+      readsBetweenMs: 900,
     });
 
     expect(Object.fromEntries(span.setAttr.mock.calls)).toMatchObject({
       'cache.proof_ms': 3,
       'cache.proof_failed': true,
+      'cache.write.prepare_ms': 30,
+      'cache.write.slices': 3,
+      'cache.write.longest_slice_ms': 12,
+      'cache.write.commit_ms': 25,
+      'cache.write.reads_between_ms': 900,
     });
   });
 
@@ -228,5 +241,53 @@ describe('cache OpenTelemetry sink', () => {
         operationCategory: 'initialization',
       })
     ).not.toThrow();
+  });
+
+  it('exports native storage_reset_required with browser-parity attributes and allowlists values', () => {
+    emitNativeStorageResetRequired({
+      epoch: 1,
+      resetReason: 'storage-reset-required',
+      openOutcome: 'reset-storage-uncertain',
+    });
+
+    expect(anonymousSpan).toHaveBeenCalledWith(
+      'graphql_cache.storage_reset_required'
+    );
+    expect(Object.fromEntries(span.setAttr.mock.calls)).toEqual({
+      'cache.backend': 'turso-native',
+      'cache.operation_category': 'storage',
+      'cache.outcome': 'error',
+      'cache.error_code': 'storage-reset',
+      'cache.reset_reason': 'storage-reset-required',
+      'cache.open_outcome': 'reset-storage-uncertain',
+    });
+    expect(span.end).toHaveBeenCalledOnce();
+
+    vi.clearAllMocks();
+    emitNativeStorageResetRequired({
+      epoch: 2,
+      resetReason: 'namespace-mismatch',
+      openOutcome: 'reset-incompatible',
+    });
+    expect(Object.fromEntries(span.setAttr.mock.calls)).toMatchObject({
+      'cache.error_code': 'schema',
+      'cache.reset_reason': 'namespace-mismatch',
+      'cache.open_outcome': 'reset-incompatible',
+    });
+
+    vi.clearAllMocks();
+    emitNativeStorageResetRequired({
+      epoch: 3,
+      resetReason: 'unexpected-detail-text',
+      openOutcome: 'not-a-valid-outcome',
+    });
+    expect(Object.fromEntries(span.setAttr.mock.calls)).toEqual({
+      'cache.backend': 'turso-native',
+      'cache.operation_category': 'storage',
+      'cache.outcome': 'error',
+      'cache.error_code': 'storage-reset',
+      'cache.reset_reason': 'storage-reset-required',
+    });
+    expect(span.end).toHaveBeenCalledOnce();
   });
 });

@@ -1,3 +1,4 @@
+import { openChatWithAgent } from '@app/features/chat/ChatWithAgentButton';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import {
@@ -5,6 +6,7 @@ import {
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { useUserId } from '@core/context/user';
+import { createMarkdownFile } from '@core/util/create';
 import { Button } from '@ui';
 import { Show } from 'solid-js';
 import ArchiveView from './archive-view';
@@ -38,7 +40,10 @@ export const DiscordArchiveRouteView = withAuth(() => {
           <header class="border-b border-edge-muted px-5 py-3">
             <h1 class="text-sm font-semibold">{t('crm.discordArchive')}</h1>
           </header>
-          <ArchiveView />
+          <ArchiveView
+            createDocument={createMarkdownFile}
+            openAgent={openChatWithAgent}
+          />
         </main>
       )}
     </Show>

@@ -7,6 +7,7 @@ import type {
 } from '@service-storage/graphql/generated/graphql';
 import { describe, expect, it, vi } from 'vitest';
 import { ALL_INBOX_ROW_TYPES } from '../core/inbox-filters';
+import { describeInboxCard } from '../primitives/describe-row';
 import { rowEntity } from '../primitives/row-entity';
 import { commentNotification, inboxEntry } from '../tests/wire';
 import {
@@ -16,6 +17,7 @@ import {
   toInboxGroup,
   toRowType,
 } from './decode';
+import { parseInboxClearUpdate } from './inbox-clear-update';
 
 // Row mapping imports allBlocks, which loads every block module; one of them
 // opens a websocket that jsdom rejects after the test ends.
@@ -638,5 +640,96 @@ describe('toInboxGroup for a team', () => {
         ],
       },
     });
+  });
+});
+
+const ID = '0193b1ea-a542-7589-893b-2b4a509c1e76';
+
+describe('parseInboxClearUpdate', () => {
+  it('reads the clear a hint names, as an object or as JSON text', () => {
+    const hint = { clearId: ID, status: 'applying', revision: 2 };
+    expect(parseInboxClearUpdate(hint)).toBe(ID);
+    expect(parseInboxClearUpdate(JSON.stringify(hint))).toBe(ID);
+  });
+
+  it('ignores what is not a hint', () => {
+    expect(parseInboxClearUpdate({ clearId: 'everything' })).toBeUndefined();
+    expect(parseInboxClearUpdate('not json')).toBeUndefined();
+    expect(parseInboxClearUpdate(null)).toBeUndefined();
+  });
+});
+
+it('retains who joined and how when a team join arrives through the inbox feed', () => {
+  const teamId = '019a0000-0000-7000-8000-0000000000aa';
+  const time = '2026-11-25T00:00:00Z';
+  const group = toInboxGroup({
+    groupId: 'team-joined',
+    sortAt: time,
+    entity: {
+      __typename: 'GraphqlSoupTeam',
+      entityType: 'TEAM',
+      id: teamId,
+      teamName: 'Example team',
+      ownerId: 'macro|owner@example.com',
+      displayName: null,
+      cacheProjection: null,
+      frecencyScore: null,
+      isFavorited: false,
+    },
+    rows: [
+      {
+        id: 'team-joined-row',
+        rowType: 'TEAM_MEMBER_JOINED',
+        alsoListedAs: [],
+        threadId: null,
+        latestAt: time,
+        revision: 'revision',
+        unseen: true,
+        count: 1,
+        actor: null,
+        actions: [{ kind: 'OPEN', url: null, targetId: null }],
+        notifications: [
+          {
+            __typename: 'GraphqlNotification',
+            id: 'team-joined-notification',
+            eventType: 'team_member_joined',
+            createdAt: time,
+            updatedAt: time,
+            viewedAt: null,
+            senderId: null,
+            entityId: teamId,
+            entityType: 'TEAM',
+            targetEntityType: 'TEAM',
+            sent: true,
+            state: 'UNSEEN',
+            metadata: {
+              __typename: 'GraphqlTeamMemberJoinedMetadata',
+              teamMemberJoinedTeamId: teamId,
+              teamMemberJoinedTeamName: 'Example team',
+              teamMemberJoinedMemberId: 'macro|member@example.com',
+              teamMemberJoinedMemberName: null,
+              teamMemberJoinedJoinMethod: 'DOMAIN_AUTO_JOIN',
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  const row = group?.rows[0];
+  if (!row || row.type === 'other')
+    throw new Error('Expected a known team-join inbox row');
+  expect(encodeClearScope({ rowTypes: [row.type] })).toEqual({
+    rowTypes: ['TEAM_MEMBER_JOINED'],
+  });
+  expect(
+    describeInboxCard(row, {
+      senderName: () => undefined,
+      userName: () => undefined,
+    })
+  ).toEqual({
+    who: 'member@example.com joined',
+    what: 'Example team',
+    body: 'Joined automatically by email domain',
   });
 });

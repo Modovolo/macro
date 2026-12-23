@@ -3,7 +3,9 @@
 use crate::domain::models::{FleetOverview, JobId, PrintJob, PrintJobSummary, Printer};
 use crate::domain::ports::{FleetError, PrintFleet};
 use ai_toolset::{RequestContext, ToolSet as _};
-use connectors::{ConnectorKey, McpConnectionsService, ServerUrl, Sought, Status, UserMcpTools};
+use connectors_core::models::{ConnectorKey, ServerUrl, Sought, Status};
+use connectors_core::service::McpConnectionsService;
+use connectors_outbound::mcp_runtime::UserMcpTools;
 use macro_user_id::user_id::MacroUserIdStr;
 use rootcause::report;
 use serde::Deserialize;
@@ -42,7 +44,7 @@ struct Jobs {
     jobs: Vec<PrintJobSummary>,
 }
 
-impl<S: McpConnectionsService> McpPrintFleet<S> {
+impl<S: McpConnectionsService<Tools = UserMcpTools>> McpPrintFleet<S> {
     /// The fleet at `server`; `None` when the deployment names none.
     pub fn new(connections: S, server: Option<ServerUrl>) -> Self {
         Self {
@@ -104,7 +106,7 @@ impl<S: McpConnectionsService> McpPrintFleet<S> {
     }
 }
 
-impl<S: McpConnectionsService> PrintFleet for McpPrintFleet<S> {
+impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFleet<S> {
     #[tracing::instrument(name = "print_fleet.overview", skip_all, err)]
     async fn overview(&self, user: &MacroUserIdStr<'static>) -> Result<FleetOverview, FleetError> {
         let tools = match self.dial(user).await? {

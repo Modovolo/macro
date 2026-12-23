@@ -32,8 +32,14 @@ import {
   type EntityMutationResultFieldsFragment,
   InsertCrmPipelineRowsDocument,
   type InsertCrmPipelineRowsInput,
+  RemoveCrmMailboxRecordsDocument,
+  type RemoveCrmMailboxRecordsInput,
   RenameCrmCompanyDocument,
   type RenameCrmCompanyInput,
+  RestoreCrmTrashRecordsDocument,
+  type RestoreCrmTrashRecordsInput,
+  SetCrmCompanyLogoDocument,
+  type SetCrmCompanyLogoInput,
 } from './graphql/generated/graphql';
 import { getGraphqlCacheHost, getGraphqlSoupClient } from './graphql-soup';
 
@@ -61,6 +67,8 @@ type EffectPayload =
   | ({ result?: EntityMutationResultFieldsFragment | null } & (
       | { companyId: string }
       | { survivorId: string; mergedIds: string[] }
+      | { companyIds: string[]; contactIds: string[] }
+      | { restoredCompanyIds: string[]; restoredContactIds: string[] }
     ))
   | { rowIds: string[]; rows: { id: string }[] | null };
 
@@ -96,22 +104,23 @@ function hasAllEffects(payload: EffectPayload) {
   }
   const result = payload.result;
   if (result?.__typename !== 'GraphqlMutationSuccess') return false;
-  const survivor =
-    'companyId' in payload ? payload.companyId : payload.survivorId;
-  return (
-    result.effects.some(
-      (effect) =>
-        effect.__typename === 'SoupUpdated' && effect.item.id === survivor
-    ) &&
-    ('companyId' in payload ||
-      payload.mergedIds.every((id) =>
-        result.effects.some(
-          (effect) =>
-            effect.__typename === 'GraphqlCacheDeletion' &&
-            effect.entityId === id
-        )
-      ))
-  );
+  const updatedIds = new Set<string>();
+  const deletedIds = new Set<string>();
+  for (const effect of result.effects) {
+    if (effect.__typename === 'SoupUpdated') updatedIds.add(effect.item.id);
+    else if (effect.__typename === 'GraphqlCacheDeletion')
+      deletedIds.add(effect.entityId);
+  }
+  const updated = (id: string) => updatedIds.has(id);
+  const deleted = (id: string) => deletedIds.has(id);
+  if ('companyIds' in payload)
+    return [...payload.companyIds, ...payload.contactIds].every(deleted);
+  if ('restoredCompanyIds' in payload)
+    return [...payload.restoredCompanyIds, ...payload.restoredContactIds].every(
+      updated
+    );
+  if ('companyId' in payload) return updated(payload.companyId);
+  return updated(payload.survivorId) && payload.mergedIds.every(deleted);
 }
 
 function requireCommittedPayload<T>(
@@ -268,6 +277,18 @@ export function renameGraphqlCrmCompany(input: RenameCrmCompanyInput) {
   });
 }
 
+export function setGraphqlCrmCompanyLogo(input: SetCrmCompanyLogoInput) {
+  return Telemetry.span('crm.company_logo', (span) => {
+    span.setAttr('crm.record_id', String(input.companyId));
+    return edit(
+      SetCrmCompanyLogoDocument,
+      { input },
+      (data) => data.setCrmCompanyLogo,
+      { span }
+    );
+  });
+}
+
 export const editGraphqlCrmCompanyDomain = (
   input: EditCrmCompanyDomainInput,
   span: Span
@@ -290,6 +311,32 @@ export const commitGraphqlCrmMerge = (
     answerFirst: true,
     onQueued,
   });
+
+/** Moves what only one mailbox added to the CRM Trash; its rows leave every list. */
+export const removeGraphqlCrmMailboxRecords = (
+  input: RemoveCrmMailboxRecordsInput,
+  span: Span,
+  onQueued?: () => void
+) =>
+  edit(
+    RemoveCrmMailboxRecordsDocument,
+    { input },
+    (data) => data.removeCrmMailboxRecords,
+    { span, answerFirst: true, onQueued }
+  );
+
+/** Brings records back from the CRM Trash under their own ids. */
+export const restoreGraphqlCrmTrashRecords = (
+  input: RestoreCrmTrashRecordsInput,
+  span: Span,
+  onQueued?: () => void
+) =>
+  edit(
+    RestoreCrmTrashRecordsDocument,
+    { input },
+    (data) => data.restoreCrmTrashRecords,
+    { span, answerFirst: true, onQueued }
+  );
 
 export function insertGraphqlCrmPipelineRows(
   input: InsertCrmPipelineRowsInput

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getFaviconUrl } from '@app/util/favicon';
 import type { SplitManager } from '@components/app/split-layout/layoutManager';
 import { markdownToPlainText } from '@macro-inc/lexical-core';
@@ -12,6 +13,7 @@ import {
   pingedBy,
   reactionText,
   shouldShowNotificationTarget,
+  withoutReplyQuotes,
 } from './notification-metadata';
 import { openNotification } from './notification-navigation';
 import {
@@ -26,6 +28,11 @@ import {
   getNotificationSenderAvatarUrl,
   UNKNOWN_SENDER_NAME,
 } from './notification-sender';
+import {
+  joinedMemberName,
+  type ResolveMemberEmail,
+  teamJoinMethod,
+} from './team-member-joined';
 import type { UnifiedNotification } from './types';
 
 /// the interface for a singular notification on this device
@@ -60,7 +67,9 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** The message cut to whole characters, so a flag or skin tone never splits. */
 function reactionExcerpt(messageContent: string) {
-  const text = markdownToPlainText(messageContent)
+  // The quotes a reply opens with become their text in plain text, which
+  // would crowd out the reply's own words.
+  const text = markdownToPlainText(withoutReplyQuotes(messageContent))
     .split(/\s+/)
     .filter(Boolean)
     .join(' ');
@@ -126,7 +135,8 @@ export async function toPlatformNotificationData(
   notification: UnifiedNotification,
   resolveUserName: UserNameResolver,
   resolveDocumentName: DocumentNameResolver,
-  resolveUserAvatar: UserAvatarResolver
+  resolveUserAvatar: UserAvatarResolver,
+  resolveMemberEmail?: ResolveMemberEmail
 ): Promise<PlatformNotificationData | null> {
   const accentColor = committedThemeAccent();
   const icon = getFaviconUrl(accentColor);
@@ -141,6 +151,16 @@ export async function toPlatformNotificationData(
         body: markdownToPlainText(metadata.content.description),
         icon,
       },
+    };
+  }
+
+  if (metadata.tag === 'team_member_joined') {
+    return {
+      title: t('notificationsInbox.memberJoinedTeam', {
+        member: joinedMemberName(metadata.content, resolveMemberEmail),
+        team: metadata.content.teamName,
+      }),
+      options: { body: teamJoinMethod(metadata.content), icon },
     };
   }
 
@@ -226,7 +246,7 @@ export async function maybeHandlePlatformNotification(
   notification: UnifiedNotification,
   notificationInterface: PlatformNotificationState,
   splitLayoutManager: SplitManager,
-  delivery: { silent?: boolean } = {}
+  delivery: { silent?: boolean; resolveMemberEmail?: ResolveMemberEmail } = {}
 ) {
   // Ignore notification types that should not show as browser notifications.
   // GitHub PR and routine run notifications should remain visible in-app, but
@@ -245,7 +265,8 @@ export async function maybeHandlePlatformNotification(
     notification,
     DefaultUserNameResolver,
     DefaultDocumentNameResolver,
-    DefaultUserAvatarResolver
+    DefaultUserAvatarResolver,
+    delivery.resolveMemberEmail
   );
 
   if (platformNotificationData) {

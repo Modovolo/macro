@@ -1,6 +1,6 @@
-import { openChatWithAgent } from '@app/features/chat/ChatWithAgentButton';
+import type { openChatWithAgent } from '@app/features/chat/ChatWithAgentButton';
 import { type TranslationKey, t } from '@app/lib/i18n';
-import { createMarkdownFile } from '@core/util/create';
+import type { createMarkdownFile } from '@core/util/create';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Telemetry } from '@macro-inc/observability';
 import { Button } from '@ui';
@@ -32,7 +32,10 @@ const actions = [
   },
 ] as const;
 
-export default function DiscordArchive() {
+export default function DiscordArchive(props: {
+  createDocument: typeof createMarkdownFile;
+  openAgent: typeof openChatWithAgent;
+}) {
   const [selectedBatch, setSelectedBatch] = createSignal<string>();
   const [months, setMonths] = createSignal<DiscordMonth[]>([]);
   const [skipped, setSkipped] = createSignal(0);
@@ -87,7 +90,7 @@ export default function DiscordArchive() {
     setError(undefined);
     try {
       const id = await Telemetry.span('discord.archive.save', () =>
-        createMarkdownFile({
+        props.createDocument({
           title: group.title,
           content: group.markdown,
           source: 'discord-archive',
@@ -179,7 +182,7 @@ export default function DiscordArchive() {
                           <Button
                             onClick={() =>
                               fireAndForget(
-                                openChatWithAgent(
+                                props.openAgent(
                                   {
                                     type: 'document',
                                     id: id(),

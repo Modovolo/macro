@@ -41,6 +41,8 @@ export interface InputDisplay {
   ): { recipients: Recipient[]; unresolved: string[] };
   calendars(): { id: string; name: string; emailAddress: string }[];
   selectedCalendar(fields: InputFields): { id: string } | undefined;
+  /** The zone a drafted event's clock times are in: the person's own. */
+  eventTimeZone(): string;
   inboxes(): { id: string; email_address: string }[];
   selectedInbox(fields: InputFields): { id: string } | undefined;
   /**
@@ -52,6 +54,10 @@ export interface InputDisplay {
   connectingGoogle(): boolean;
   roster(): RosterAgent[];
   rosterLoading(): boolean;
+  /** The AI draft's agent: the one picked, else the saved chat default, else Macro. */
+  aiAgent(): RosterAgent | undefined;
+  /** The AI draft's model when one is picked or saved with the default. */
+  aiModel(): string | undefined;
   connectAgent(agent: RosterAgent): void;
   createAgent(): void;
   attachmentCount(): number;

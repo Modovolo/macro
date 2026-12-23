@@ -13,6 +13,7 @@ type Wording = (whose: string) => string;
  * `null` for the tools that use nobody's access and so are never held.
  */
 const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
+  SetCompanyLogo: (whose) => `change a company logo in ${whose} CRM`,
   AddCompanyDomain: (whose) => `add a domain to a company in ${whose} CRM`,
   AddSharedCalendarEvent: (whose) => `add a shared event to ${whose} calendar`,
   AddToPipeline: (whose) => `add deals to ${whose} pipelines`,
@@ -95,6 +96,7 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   ImportFromClickup: (whose) =>
     `import a ClickUp workspace into ${whose} workspace`,
   ImportFromHubspot: (whose) => `import a HubSpot CRM into ${whose} CRM`,
+  ImportFromGoogleDrive: (whose) => `import a Google Drive into ${whose} Macro`,
   ImportFromAttio: (whose) => `import an Attio CRM into ${whose} CRM`,
   ImportFromNotion: (whose) =>
     `import a Notion workspace into ${whose} workspace`,
@@ -167,6 +169,7 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   ReadMetadata: (whose) => `look up details in ${whose} workspace`,
   ReadPhotoshopDocument: (whose) => `read ${whose} Photoshop files`,
   ReadPresentation: (whose) => `read ${whose} presentations`,
+  RenderPresentation: (whose) => `view ${whose} presentations`,
   ReadProject: (whose) => `read ${whose} projects`,
   ReadRoutine: (whose) => `read ${whose} routines`,
   ReadSkill: (whose) => `read ${whose} skills`,

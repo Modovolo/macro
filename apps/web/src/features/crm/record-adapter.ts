@@ -1,12 +1,16 @@
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
 import { disableCrmContactSearch } from '@core/constant/featureFlags';
 import { useDmActivityByUserId } from '@core/context/channels';
 import type { EntityItem } from '@core/context/quickAccess';
 import { useQuickAccess } from '@core/context/quickAccess/context';
 import { toCrmContactItem } from '@core/context/quickAccess/crm-contacts';
 import { contactUserItem } from '@core/context/quickAccess/person-items';
+import { anyAbortSignal } from '@core/util/abort-signal';
 import { debouncedDependent } from '@core/util/debounce';
 import { isCrmContactEntity } from '@entity/types/entity';
+import { Telemetry } from '@macro-inc/observability';
 import { createContactAliasWindow } from '@queries/contacts/alias-window';
 import { queryReadyGate } from '@queries/gate';
 import { storageServiceClient } from '@service-storage/client';
@@ -14,13 +18,27 @@ import {
   crmAccessAllowed,
   crmAccessAuthority,
 } from '@service-storage/crm-access-authority';
-import { useQueryClient } from '@tanstack/solid-query';
+import { useQuery, useQueryClient } from '@tanstack/solid-query';
+import { errAsync, type ResultAsync } from 'neverthrow';
 import { type Accessor, createMemo } from 'solid-js';
+import { match } from 'ts-pattern';
+import type { CrmRecordTarget } from './core/record';
+import {
+  type CrmContactMention,
+  type CrmMentionLookupError,
+  crmMentionAddress,
+  crmMentionRecord,
+  findCrmMentionRecordByAddress,
+} from './mention-record';
 import { createContactDiscovery } from './primitives/contact-discovery';
 import { useSetCompanyHiddenMutation as createHiddenMutation } from './queries/companies';
 import { useCrmContactsQuery } from './queries/contact-suggestions';
 import { useCrmContactByEmailQuery as createContactByEmailQuery } from './queries/contacts';
 import { toCrmContactEntity } from './queries/graphql';
+import {
+  companyMentionQueryOptions,
+  crmMentionLookup,
+} from './queries/mention-lookup';
 
 /** CRM record capabilities used by app-wide entity actions and user cards. */
 export function useSetCompanyHiddenMutation() {
@@ -40,6 +58,112 @@ export function useCrmContactByEmailQuery(
     email,
     () => enabled() && crmAccessAllowed()
   );
+}
+
+/** Resolve legacy company chips silently; the logo still uses the shared GraphQL preview. */
+export function useCompanyMentionRecordId(
+  mention: Accessor<CrmContactMention>
+) {
+  const address = () =>
+    crmMentionAddress(mention())?.replace(/^@/, '').toLowerCase() ?? '';
+  const query = useQuery(() =>
+    companyMentionQueryOptions({
+      account: crmAccessAuthority.account(),
+      domain: address(),
+      enabled:
+        crmAccessAllowed() &&
+        mention().isCompany &&
+        !crmMentionRecord(mention()) &&
+        !!address(),
+      isAllowed: crmAccessAllowed,
+      lookup: findContactMentionRecord,
+    })
+  );
+  return () => {
+    if (!crmAccessAllowed()) return undefined;
+    const attached = crmMentionRecord(mention())?.id;
+    if (attached) return attached;
+    return queryReadyGate(query) ? (query.data ?? undefined) : undefined;
+  };
+}
+
+const CRM_MENTION_LOOKUP_TIMEOUT_MS = 8_000;
+
+/**
+ * A contact chip without a CRM id, resolved against the team's CRM; a member
+ * without CRM access is refused before asking.
+ */
+function findContactMentionRecord(
+  mention: CrmContactMention,
+  signal: AbortSignal | undefined
+): ResultAsync<CrmRecordTarget | undefined, CrmMentionLookupError> {
+  if (!crmAccessAllowed()) return errAsync({ kind: 'crm-access-denied' });
+  const deadline = AbortSignal.timeout(CRM_MENTION_LOOKUP_TIMEOUT_MS);
+  return findCrmMentionRecordByAddress(
+    mention,
+    crmMentionLookup({ storage: storageServiceClient }),
+    signal ? anyAbortSignal([signal, deadline]) : deadline
+  ).mapErr((errors) =>
+    errors.some((error) => error.code === 'UNAUTHORIZED')
+      ? { kind: 'signed-out' }
+      : { kind: 'lookup-failed' }
+  );
+}
+
+function lookupFailureMessage(
+  mention: CrmContactMention,
+  error: CrmMentionLookupError
+): string | undefined {
+  return match(error)
+    .with({ kind: 'crm-access-denied' }, () => t('crm.accessDenied'))
+    .with({ kind: 'signed-out' }, () => undefined)
+    .with({ kind: 'lookup-failed' }, () =>
+      t(
+        mention.isCompany
+          ? 'crm.mentionCompanyLookupFailed'
+          : 'crm.mentionContactLookupFailed'
+      )
+    )
+    .exhaustive();
+}
+
+/**
+ * The record a contact chip or link names by address (a person's email, a
+ * company's @domain). When there is none, a toast says why, unless the
+ * reader has moved on (`signal` aborted) or is not signed in yet.
+ */
+export function findAddressedCrmRecord(
+  mention: CrmContactMention,
+  signal?: AbortSignal
+): Promise<CrmRecordTarget | undefined> {
+  return Telemetry.span('crm.mention_lookup', async (span) => {
+    span.setAttr('crm.record_type', mention.isCompany ? 'company' : 'contact');
+    const found = await findContactMentionRecord(mention, signal);
+    if (signal?.aborted) {
+      span.setAttr('crm.mention_lookup.outcome', 'abandoned');
+      return;
+    }
+    if (found.isErr()) {
+      span.setAttr('crm.mention_lookup.outcome', found.error.kind);
+      const message = lookupFailureMessage(mention, found.error);
+      if (message) toast.failure(message);
+      return;
+    }
+    span.setAttr(
+      'crm.mention_lookup.outcome',
+      found.value ? 'found' : 'missing'
+    );
+    if (!found.value) {
+      toast.failure(
+        t(
+          mention.isCompany
+            ? 'crm.mentionCompanyNotFound'
+            : 'crm.mentionContactNotFound'
+        )
+      );
+    }
+    return found.value;
+  });
 }
 
 export { materializeCachedGraphqlCrmContacts } from './queries/graphql';

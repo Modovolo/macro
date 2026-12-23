@@ -3,10 +3,12 @@ import { agentsRouteId } from '@app/features/agents-view/core/route';
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { createComposerModels } from '@app/features/agents-view/queries/composer-models';
 import { buildAgentPrompt } from '@app/features/agents-view/queries/composer-prompt';
+import { createConversationDefaults } from '@app/features/agents-view/queries/conversation-defaults';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { createDocumentWithTags } from '@app/features/block-md/queries/create-document-with-tags';
 import { createDocumentComposerTags } from '@app/features/block-md/util/documentComposerProperties';
 import { createTaskWithProperties } from '@app/features/block-md/util/taskComposerProperties';
+import { useDefaultTimeZone } from '@app/features/calendar-time-zone/calendar-time-zone';
 import { calendarViewContent } from '@app/features/calendar-view/calendar-navigation';
 import { createEmailComposeContext } from '@app/features/email-compose/compose-adapter';
 import type {
@@ -16,11 +18,17 @@ import type {
 import { plainTextToHtml } from '@app/features/email-compose/core/plain-text-to-html';
 import { prepareEmailBody } from '@app/features/email-compose/primitives/prepare-email-body';
 import { parsePropertyDraft } from '@app/features/property/utils/parse-property-draft';
+import { t } from '@app/lib/i18n';
 import type {
   ReferredFrom,
   SplitContent,
 } from '@components/app/split-layout/layoutManager';
 import type { PromptSubmitSurface } from '@core/agent-session/prompt-telemetry';
+import {
+  isChannelRef,
+  resolveSelection,
+  selectionChannel,
+} from '@core/component/AI/constant/model-channels';
 import { useChatInputContext } from '@core/component/AI/context';
 import type { ItemMention } from '@core/component/LexicalMarkdown/plugins';
 import { toast } from '@core/component/Toast/Toast';
@@ -54,12 +62,12 @@ import type { LexicalEditor } from 'lexical';
 import { type Accessor, createMemo, createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
 import { v7 as uuidv7 } from 'uuid';
-import type { RosterAgent } from '../agents-view/core/roster';
+import { MACRO_PERSONA_ID, type RosterAgent } from '../agents-view/core/roster';
+import { singleLineTitle } from '../calendar/components/composer/event-form-model';
 import {
   exportCalendarDescription,
   sanitizeCalendarDescription,
 } from '../calendar/utils/calendar-description';
-import { buildRecurrenceLines } from '../calendar/utils/recurrence';
 import { authoredMentions } from '../channel/Input/message-payload';
 import { createGlobalSearchOpener } from '../next-soup/open-search';
 import { getViewPreset } from '../next-soup/sidebar/soup-filter-presets';
@@ -67,12 +75,12 @@ import { createTagOptions } from '../next-soup/soup-view/filters-bar/tag-filter-
 import type { InputCapabilities } from './context/capabilities';
 import type { InputFields, Intent, Submission } from './core/input';
 import { type Recipient, resolveRecipients } from './core/recipients';
-import { parseRecurrenceDraft } from './core/recurrence';
 import {
   type SearchDraftText,
   searchDraftText,
   searchNeedsWord,
 } from './core/search';
+import { draftEventProblem, draftEventSchedule } from './event-schedule';
 import { useInputPeople } from './queries/input-people';
 import { createTaskFieldSource } from './queries/task-field-source';
 
@@ -86,6 +94,8 @@ export function createInputActions(
     onNoteTagsChange?: (value: string) => void;
     submitSurface?: PromptSubmitSurface;
     referredFrom?: ReferredFrom;
+    /** The person's calendar zone; the account's setting when omitted. */
+    eventTimeZone?: Accessor<string>;
   }
 ) {
   const { openSettings } = useSettingsState();
@@ -94,14 +104,30 @@ export function createInputActions(
   );
   const chat = useChatInputContext();
   const roster = createAgentRosterSource();
+  const conversationDefaults = createConversationDefaults();
+  /** The saved chat default, while it can start; a draft with no pick uses it. */
+  const chatDefault = () => {
+    const saved = conversationDefaults.defaults().chat;
+    const agent = roster
+      .roster()
+      .find((option) => option.id === saved?.agentId);
+    if (!saved || !agent || agent.unavailableReason) return;
+    return { agent, model: saved.model };
+  };
   const selectedAgent = () =>
-    roster.roster().find((agent) => agent.id === (fields().botId || 'macro'));
+    fields().botId
+      ? roster.roster().find((agent) => agent.id === fields().botId)
+      : (chatDefault()?.agent ??
+        roster.roster().find((agent) => agent.id === MACRO_PERSONA_ID));
   const catalog = createComposerModels(selectedAgent);
   const email = createEmailComposeContext();
   const startGoogleConnection = useAddInboxFlow();
   const [connectingGoogle, setConnectingGoogle] = createSignal(false);
   const calendarsQuery = useVisibleCalendarsQuery();
   const createEvent = useCreateCalendarEventMutation();
+  // A drafted event keeps time in the person's own zone, as the composer's
+  // new events do.
+  const eventTimeZone = host.eventTimeZone ?? useDefaultTimeZone();
   const dm = useGetOrCreateDirectMessageMutation();
   const group = useGetOrCreatePrivateChannelMutation();
   const sendMessage = useSendMessageMutation();
@@ -195,7 +221,28 @@ export function createInputActions(
       message ? people.destinations : person,
       !message
     );
-  const model = () => fields().model || (catalog.currentModel() ?? '');
+  /** The default's model choice, unless a complete catalog no longer offers it. */
+  const defaultChoice = () => {
+    const model = fields().botId ? undefined : chatDefault()?.model;
+    if (!model) return;
+    const resolved = resolveSelection(model, catalog.models());
+    const retired =
+      catalog.available() &&
+      !catalog.models().some((option) => option.id === resolved);
+    return retired ? undefined : model;
+  };
+  /** What the draft starts on: its own pick, else the default; a channel as picked. */
+  const choice = () => fields().model || defaultChoice() || undefined;
+  // The session starts on a channel's newest model.
+  const model = () =>
+    resolveSelection(choice(), catalog.models()) ??
+    catalog.currentModel() ??
+    '';
+  /** The channel the sent model came from, only when it resolved to one. */
+  const sentChannel = () =>
+    resolveSelection(choice(), catalog.models())
+      ? selectionChannel(choice())
+      : undefined;
   const attachmentCount = () => chat.attachments.attached().length;
   const validateEmailDraft: InputCapabilities['validateEmailDraft'] = (
     input
@@ -213,13 +260,14 @@ export function createInputActions(
     if (unresolved.length)
       return `Choose a specific recipient for ${unresolved.join(', ')}`;
   };
+  // The event draft speaks the interface language, so it checks its own title
+  // and times rather than leaving them to the shared English checks.
   const validateCalendar = (fields: InputFields) => {
-    if (fields.recurrence && !parseRecurrenceDraft(fields.recurrence))
-      return 'Choose valid recurrence settings';
-    if (!selectedCalendar(fields))
-      return 'Connect or choose a writable calendar';
+    const problem = draftEventProblem(fields, eventTimeZone());
+    if (problem) return problem;
+    if (!selectedCalendar(fields)) return t('calendar.draftChooseCalendar');
     if (resolveRecipients(fields.guests, person, true).unresolved.length)
-      return 'Choose an email address for each guest';
+      return t('calendar.draftGuestAddress');
   };
   const validateMessage = (fields: InputFields) => {
     const resolved = recipients(fields, true);
@@ -259,8 +307,32 @@ export function createInputActions(
         return 'Choose a recipient';
     }
     if (input.intent === 'message') return validateMessage(input.fields);
+    // A draft with no agent picked starts on the saved chat default, so it
+    // waits for the default (and the agent it names) instead of Macro.
+    if (
+      input.intent === 'ai' &&
+      !input.fields.botId &&
+      conversationDefaults.enabled() &&
+      (!conversationDefaults.settled() ||
+        (conversationDefaults.defaults().chat !== undefined &&
+          roster.loading()))
+    )
+      return 'Loading models';
     if (input.intent === 'ai' && selectedAgent()?.unavailableReason)
       return selectedAgent()?.unavailableReason;
+    // A channel runs on its newest model in the agent's list. Without the
+    // list, the session would start on the agent's saved default instead.
+    // A default's channel the loaded list no longer has falls back instead.
+    const picked = input.fields.model || undefined;
+    const fromDefault =
+      picked || input.fields.botId ? undefined : chatDefault()?.model;
+    const unresolved = (selection: string | undefined) =>
+      isChannelRef(selection) && !resolveSelection(selection, catalog.models());
+    if (
+      input.intent === 'ai' &&
+      (unresolved(picked) || (!catalog.available() && unresolved(fromDefault)))
+    )
+      return catalog.pending() ? 'Loading models' : 'Could not load models';
   };
   const emailDrafts = new Map<string, SubmissionDraft>();
   // Each submission saves into one draft and keeps it until the submission
@@ -352,6 +424,7 @@ export function createInputActions(
           prompt,
           botId: agent?.botId,
           modelOverride: model() || undefined,
+          modelChannel: sentChannel(),
           modelFallback: catalog.pending(),
           userId: userId,
           submitSurface: host.submitSurface ?? 'other',
@@ -379,7 +452,11 @@ export function createInputActions(
           filters: preset?.filters ?? {},
           clientFilters: preset?.clientFilters ?? {},
         };
-        return { message: 'Search opened', open: () => openSearch(opened) };
+        return {
+          message: 'Search opened',
+          open: () => openSearch(opened),
+          takesKeyboard: true,
+        };
       })
       .with('note', async () => {
         const created = await createDocumentWithTags(
@@ -450,36 +527,29 @@ export function createInputActions(
         };
       })
       .with('calendar', async () => {
-        const recurrence = parseRecurrenceDraft(f.recurrence);
         const calendar = selectedCalendar(f)!;
+        const schedule = draftEventSchedule(f, eventTimeZone())!;
         const event = await createEvent.mutateAsync({
-          title: f.title,
+          title: singleLineTitle(f.title),
           description: calendarEditor
             ? exportCalendarDescription(calendarEditor)
             : sanitizeCalendarDescription(f.body),
           calendarId: calendar.id,
           emailLinkId: calendar.emailLinkId,
+          calendar,
           idempotencyKey: input.id,
-          time: {
-            kind: 'timed',
-            startsAt: new Date(f.start).toISOString(),
-            endsAt: new Date(f.end).toISOString(),
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          },
-          recurrenceLines: recurrence
-            ? buildRecurrenceLines(
-                recurrence,
-                false,
-                Intl.DateTimeFormat().resolvedOptions().timeZone
-              )
-            : undefined,
+          ...schedule,
           location: f.location || undefined,
           attendees: resolveRecipients(f.guests, person, true).recipients.map(
             (p) => ({ email: p.email! })
           ),
+          onRefused: (error) =>
+            toast.failure(t('calendar.createEventFailed'), {
+              subtext: error.message,
+            }),
         });
         return {
-          message: 'Event created',
+          message: t('calendar.eventCreated'),
           open: event
             ? () => host.navigate(calendarViewContent({ eventId: event.id }))
             : undefined,
@@ -541,6 +611,7 @@ export function createInputActions(
     recipients,
     calendars,
     selectedCalendar,
+    eventTimeZone,
     selectedInbox,
     inboxes: email.accounts.inboxes,
     search,
@@ -551,6 +622,8 @@ export function createInputActions(
       calendarsQuery.isPending,
     roster: roster.roster,
     rosterLoading: roster.loading,
+    aiAgent: selectedAgent,
+    aiModel: choice,
     connectAgent: (agent: RosterAgent) => {
       if (agent.harness === 'cursor') openSettings('Harness');
     },

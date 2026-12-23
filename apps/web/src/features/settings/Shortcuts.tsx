@@ -1,4 +1,5 @@
 import { IS_MAC } from '@core/constant/isMac';
+import { desktopTabsSupported, isDesktopPlatform } from '@core/util/platform';
 import { cn, Hotkey } from '@ui';
 import { createMemo, createSignal, For, Index, type JSX, Show } from 'solid-js';
 import { SettingsPage, SettingsSection, SettingsSurface } from './primitives';
@@ -929,6 +930,20 @@ const shortcutSections: ShortcutSection[] = [
         codes: ['AltLeft', 'BracketRight'],
         description: 'Go forward in current split',
       },
+      ...(isDesktopPlatform() && IS_MAC
+        ? [
+            {
+              keys: ['cmd+arrowleft'],
+              codes: ['MetaLeft', 'ArrowLeft'],
+              description: 'Go back in current split (desktop app)',
+            },
+            {
+              keys: ['cmd+arrowright'],
+              codes: ['MetaLeft', 'ArrowRight'],
+              description: 'Go forward in current split (desktop app)',
+            },
+          ]
+        : []),
       {
         keys: ['shift+arrowleft'],
         codes: ['ShiftLeft', 'ArrowLeft'],
@@ -987,27 +1002,37 @@ const shortcutSections: ShortcutSection[] = [
         description:
           'Go to a tab at the top of the pane by its position, 1 to 9',
       },
-      ...(IS_MAC
+      ...(IS_MAC || desktopTabsSupported()
         ? [
             {
-              keys: ['ctrl+tab'],
+              keys: [`${cmdOrCtrl}+t`],
+              codes: [CmdOrCtrl, 'KeyT'],
+              description: 'New window tab (desktop app)',
+            },
+            {
+              keys: [`${cmdOrCtrl}+w`],
+              codes: [CmdOrCtrl, 'KeyW'],
+              description: 'Close window tab (desktop app)',
+            },
+            {
+              keys: [IS_MAC ? 'ctrl+tab' : 'cmd+tab'],
               codes: ['ControlLeft', 'Tab'],
-              description: 'Next window tab (Mac app)',
+              description: 'Next window tab (desktop app)',
             },
             {
               keys: ['opt+cmd+arrowright'],
-              codes: ['AltLeft', 'MetaLeft', 'ArrowRight'],
-              description: 'Next window tab (Mac app)',
+              codes: ['AltLeft', CmdOrCtrl, 'ArrowRight'],
+              description: 'Next window tab (desktop app)',
             },
             {
               keys: ['opt+cmd+arrowleft'],
-              codes: ['AltLeft', 'MetaLeft', 'ArrowLeft'],
-              description: 'Previous window tab (Mac app)',
+              codes: ['AltLeft', CmdOrCtrl, 'ArrowLeft'],
+              description: 'Previous window tab (desktop app)',
             },
             {
-              keys: ['cmd+1'],
-              codes: ['MetaLeft', 'Digit1'],
-              description: 'Go to a window tab by its position (Mac app)',
+              keys: [`${cmdOrCtrl}+1`],
+              codes: [CmdOrCtrl, 'Digit1'],
+              description: 'Go to a window tab by its position (desktop app)',
             },
           ]
         : []),
@@ -1025,11 +1050,6 @@ const shortcutSections: ShortcutSection[] = [
         keys: ['shift+enter'],
         codes: ['ShiftLeft', 'Enter'],
         description: 'Open item in a new split',
-      },
-      {
-        keys: ['opt+enter'],
-        codes: ['AltLeft', 'Enter'],
-        description: 'Open item in place of the preview',
       },
       { keys: ['arrowup'], codes: ['ArrowUp'], description: 'Move up' },
       { keys: ['arrowdown'], codes: ['ArrowDown'], description: 'Move down' },

@@ -1,4 +1,3 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import { t } from '@app/lib/i18n';
 import { useNavigate, useParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
@@ -18,6 +17,7 @@ import {
   useProjectManifestQuery,
 } from '@queries/project-dex';
 import { Button, Tabs } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { Match, Show, Switch } from 'solid-js';
 import { EntryDetail } from './views/entry-detail';
 import { ProjectEntries } from './views/project-entries';
@@ -128,14 +128,14 @@ function ProjectDex() {
             <p class="text-sm text-ink-muted">{t('projectDex.noProjects')}</p>
           </Match>
           <Match when={true}>
-            <ListSkeleton.Root label={t('projectDex.loading')}>
+            <Skeleton.Root label={t('projectDex.loading')}>
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                <ListSkeleton.Bar class="aspect-square h-auto rounded-xl" />
-                <ListSkeleton.Bar class="aspect-square h-auto rounded-xl" />
-                <ListSkeleton.Bar class="aspect-square h-auto rounded-xl" />
-                <ListSkeleton.Bar class="aspect-square h-auto rounded-xl" />
+                <Skeleton.Box class="aspect-square h-auto rounded-xl" />
+                <Skeleton.Box class="aspect-square h-auto rounded-xl" />
+                <Skeleton.Box class="aspect-square h-auto rounded-xl" />
+                <Skeleton.Box class="aspect-square h-auto rounded-xl" />
               </div>
-            </ListSkeleton.Root>
+            </Skeleton.Root>
           </Match>
         </Switch>
       </div>

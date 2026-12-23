@@ -1,7 +1,10 @@
 import { providerIdentity } from '@app/features/external-chat/providers/identity';
 import { ENABLE_DOCUMENT_MENTION_NOTIFICATIONS } from '@core/constant/featureFlags';
 import type { Entity, NotificationType } from '@core/types';
-import { stoppedAgentsText } from '@notifications/notification-metadata';
+import {
+  channelMessagePreview,
+  stoppedAgentsText,
+} from '@notifications/notification-metadata';
 import type { NotificationStack } from '@notifications/notification-stacking';
 import type { UnifiedNotification } from '@notifications/types';
 import type { ItemEntity } from '@queries/preview';
@@ -305,6 +308,7 @@ export function getNotificationActionText(n: Notification): string {
     .with('password_access_requested', () => 'requested access to')
     .with('inbox_reauth_required', () => 'needs reconnection')
     .with('crm_email_sharing_changed', () => 'changed')
+    .with('team_member_joined', () => 'joined')
     .with('agent_session_settled', () => 'finished')
     .with('agent_session_waiting_for_input', () => 'asked')
     .with('agent_session_mentioned', () => 'mentioned')
@@ -338,18 +342,16 @@ export function extractMessageContent(notification: Notification): string {
   const meta = n.notification_metadata as KnownNotificationMetadata;
 
   return match(meta)
-    .with({ tag: 'channel_mention' }, (m) => m.content.messageContent || '')
     .with(
-      { tag: 'channel_message_send' },
-      (m) => m.content.messageContent || ''
-    )
-    .with(
-      { tag: 'channel_message_reaction' },
-      (m) => m.content.messageContent || ''
-    )
-    .with(
-      { tag: 'channel_message_reply' },
-      (m) => m.content.messageContent || ''
+      {
+        tag: P.union(
+          'channel_mention',
+          'channel_message_send',
+          'channel_message_reaction',
+          'channel_message_reply'
+        ),
+      },
+      (m) => channelMessagePreview(m.content)
     )
     .with({ tag: 'document_mention' }, (m) => m.content.documentName || '')
     .with({ tag: 'mentioned_in_document_comment' }, (m) => m.content.text || '')
@@ -414,6 +416,7 @@ export function extractMessageContent(notification: Notification): string {
     .with({ tag: 'password_access_requested' }, (m) => m.content.itemName)
     .with({ tag: 'inbox_reauth_required' }, (m) => m.content.emailAddress || '')
     .with({ tag: 'crm_email_sharing_changed' }, () => 'Your CRM email sharing')
+    .with({ tag: 'team_member_joined' }, (m) => m.content.teamName)
     .with(
       { tag: 'agent_session_settled' },
       (m) => m.content.excerpt || m.content.sessionName

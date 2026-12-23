@@ -1,4 +1,3 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import { t } from '@app/lib/i18n';
 import { useNavigate, useParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
@@ -15,18 +14,19 @@ import { useFleetJobQuery, useFleetQuery } from '@queries/fleet';
 import { queryReadyGate } from '@queries/gate';
 import type { FleetOverview } from '@service-cognition/generated/schemas';
 import { Button, CopyButton } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { FleetJobView } from './views/fleet-job';
 import { FleetOverviewView } from './views/fleet-overview';
 
 function Loading() {
   return (
-    <ListSkeleton.Root label={t('fleet.loading')}>
+    <Skeleton.Root label={t('fleet.loading')}>
       <div class="flex flex-col gap-3">
-        <ListSkeleton.Bar class="h-20 w-full rounded-xl" />
-        <ListSkeleton.Bar class="h-40 w-full rounded-xl" />
+        <Skeleton.Box class="h-20 w-full rounded-xl" />
+        <Skeleton.Box class="h-40 w-full rounded-xl" />
       </div>
-    </ListSkeleton.Root>
+    </Skeleton.Root>
   );
 }
 

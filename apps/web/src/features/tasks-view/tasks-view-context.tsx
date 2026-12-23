@@ -19,7 +19,10 @@ import {
 import { normalizeFacetSelection } from '@app/features/soup';
 import { createTagFacetContext } from '@app/features/soup/filters/facets/tag-facet';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { enableGantt } from '@app/lib/core/constant/featureFlags';
+import {
+  enableGantt,
+  enableTaskTree,
+} from '@app/lib/core/constant/featureFlags';
 import { t } from '@app/lib/i18n';
 import { makePersistedState } from '@app/lib/persistence';
 import {
@@ -46,6 +49,7 @@ import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { useStartDatesOff } from '@property/hooks/useStartDateEnabled';
 import { useDropDeletedTags } from '@property/tags/drop-deleted-tags';
 import { useTagSets, useTagSetsReady } from '@property/tags/tag-sets-context';
+import { useWholeDayDates } from '@property/utils/whole-day';
 import type { ContextProviderProps } from '@solid-primitives/context';
 import deepEqual from 'fast-deep-equal';
 import {
@@ -68,6 +72,7 @@ import {
 import { TASK_DEFAULT_GROUP_BY } from './constants';
 import { toTaskBoardGrouping } from './core/task-board';
 import type { DateBucketBoundaries } from './core/task-due-date';
+import { displayedTaskLayout } from './core/task-layout';
 import { isProjectTab } from './core/task-navigation';
 import type { TaskFacetContext } from './filters/task-facets';
 import { DEFAULT_TASK_FACET_SELECTION } from './filters/task-facets';
@@ -124,6 +129,8 @@ export type TasksViewProviderProps = ContextProviderProps & {
   onCreateTask?: (options?: TaskCreateOptions) => void;
   /** Hides each task's project when every task shares the host's project. */
   hideTaskProject?: boolean;
+  /** Hides each task's assignees when every task has the host's assignee. */
+  hideTaskAssignees?: boolean;
   savedViewTeam?: Accessor<{ id: string; name: string } | undefined>;
   /** Main Tasks supplies independent queries; embedded lists leave them out. */
   savedViewsSource?: () => SavedViewsSource;
@@ -146,6 +153,8 @@ export type TasksViewContext = {
   scopeKey?: string;
   state: Store<TasksViewState>;
   calendar: Accessor<DateBucketBoundaries>;
+  /** The zone lists compare whole days in; none while whole days are off. */
+  wholeDayZone: Accessor<string | undefined>;
   savedViews?: TaskSavedViewDraft;
   savedViewsList?: SavedViewsSource;
   savedViewSource?: SavedViewSource;
@@ -169,8 +178,11 @@ export type TasksViewContext = {
   facetContext: Accessor<TaskFacetContext>;
   createTask?: TasksViewProviderProps['onCreateTask'];
   showTaskProject: Accessor<boolean>;
+  showTaskAssignees: Accessor<boolean>;
   showProjectFilter: Accessor<boolean>;
   ganttEnabled: Accessor<boolean>;
+  /** The `enable-task-tree` flag; false while it loads. */
+  treeEnabled: Accessor<boolean>;
   setState: SetStoreFunction<TasksViewState>;
   selectedTask: Accessor<TaskDetailTarget | undefined>;
   source: TasksDataSource;
@@ -206,6 +218,7 @@ export type TasksViewContext = {
   filterByTag: (optionId: string) => void;
   /** Filters by one assignee the same way, from an assignee's hover card. */
   filterByAssignee: (userId: string) => void;
+  filterByProject: (projectId: string) => void;
   setPrimarySort: (id: TaskSortId, reversed?: boolean) => void;
   isSidebarSectionOpen: (id: string) => boolean;
   setSidebarSectionOpen: (id: string, open: boolean) => void;
@@ -239,7 +252,11 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
   const showTaskProject = () => !props.hideTaskProject;
   const ganttFlag = useFeatureFlag(enableGantt);
   const ganttEnabled = () => ganttFlag().enabled;
+  const treeFlag = useFeatureFlag(enableTaskTree);
+  const treeEnabled = () => treeFlag().enabled;
   const calendar = createDateBucketBoundariesSignal();
+  const wholeDays = useWholeDayDates();
+  const wholeDayZone = () => (wholeDays() ? calendar().timeZone : undefined);
 
   const initial = props.initialState ?? {};
   const initialTab = initial.tab ?? 'my-tasks';
@@ -262,6 +279,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
         dueDate: initial.dueDate,
         startDate: initial.startDate,
         collapsedGroupIds: [...(initial.collapsedGroupIds ?? [])],
+        collapsedTaskIds: [...(initial.collapsedTaskIds ?? [])],
         collapsedSidebarSectionIds: [
           ...(initial.collapsedSidebarSectionIds ?? []),
         ],
@@ -288,13 +306,11 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
       );
     },
     get layout() {
-      if (
-        isTouchDevice() ||
-        (persistedState.layout === 'gantt' && !ganttEnabled())
-      ) {
-        return 'list';
-      }
-      return persistedState.layout;
+      return displayedTaskLayout(persistedState.layout, {
+        touch: isTouchDevice(),
+        gantt: ganttEnabled(),
+        tree: treeEnabled(),
+      });
     },
     get groupBy() {
       if (state.layout !== 'board') {
@@ -573,7 +589,10 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
         return kind !== 'loading' && kind !== 'unavailable';
       },
       board: () => state.layout === 'board',
+      tree: () => state.layout === 'tree',
+      isTaskCollapsed: (taskId) => state.collapsedTaskIds.includes(taskId),
       calendar,
+      wholeDayZone,
     })
   );
   type ActivationHandler = (
@@ -809,6 +828,14 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     );
   };
 
+  const filterByProject = (projectId: string) => {
+    closeTask();
+    setState(
+      'facets',
+      reconcile(normalizeFacetSelection({ project: [projectId] }))
+    );
+  };
+
   const isSidebarSectionOpen = (id: string) =>
     !state.collapsedSidebarSectionIds.includes(id);
 
@@ -843,9 +870,12 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     },
     state,
     calendar,
+    wholeDayZone,
     showTaskProject,
+    showTaskAssignees: () => !props.hideTaskAssignees,
     showProjectFilter: () => !props.hideTaskProject,
     ganttEnabled,
+    treeEnabled,
     setState: setStateWithSearch,
     selectedTask,
     source,
@@ -859,6 +889,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     setFacets,
     filterByTag,
     filterByAssignee,
+    filterByProject,
     setPrimarySort,
     isSidebarSectionOpen,
     setSidebarSectionOpen,

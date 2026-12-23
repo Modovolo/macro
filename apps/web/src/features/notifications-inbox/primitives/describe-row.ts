@@ -1,20 +1,24 @@
+import { t } from '@app/lib/i18n';
 import { groupChatName } from '@channel/group-chat-name';
 import {
   type ChannelPlaceContent,
   channelPlace,
 } from '@notifications/channel-place';
 import {
+  channelMessagePreview,
   getNotificationAction,
   getNotificationContent,
   getNotificationTargetName,
   pingedBy,
   pingPlace,
   reactionText,
+  withoutReplyQuotes,
 } from '@notifications/notification-metadata';
 import {
   getNotificationSenderFallbackName,
   UNKNOWN_SENDER_NAME,
 } from '@notifications/notification-sender';
+import { joinedMemberName } from '@notifications/team-member-joined';
 import type { UnifiedNotification } from '@notifications/types';
 import { match, P } from 'ts-pattern';
 import type {
@@ -43,7 +47,10 @@ export type InboxCardDisplay = {
   body?: string;
 };
 
-type Names = Pick<NotificationsInboxContext, 'userName' | 'senderName'>;
+type Names = Pick<
+  NotificationsInboxContext,
+  'userName' | 'senderName' | 'memberEmail'
+>;
 
 /**
  * The name a row shows for who it is from. A row from no one in Macro names
@@ -133,6 +140,15 @@ export function describeInboxRow(
 ): InboxRowDisplay {
   const latest = row.content.notifications[0];
   if (!latest) return { action: '', subject: row.content.entity.name };
+  const metadata = latest.notification_metadata;
+  if (metadata.tag === 'team_member_joined') {
+    return {
+      action: t('notificationsInbox.memberJoined', {
+        member: joinedMemberName(metadata.content, names.memberEmail),
+      }),
+      subject: metadata.content.teamName,
+    };
+  }
   return describeNotification(row, latest, actorName(row, latest, names));
 }
 
@@ -165,7 +181,7 @@ function describeNotification(
         ? join(actor, 'started a conversation')
         : join(actor, 'invited you to', metadata.content.channelName),
       subject:
-        metadata.content.messageContent ||
+        withoutReplyQuotes(metadata.content.messageContent ?? '').trim() ||
         metadata.content.channelName ||
         entityName,
     }))
@@ -332,7 +348,7 @@ const rootMessage = (row: NotificationInboxRow) => {
         },
         ({ content }) =>
           content.messageId === row.threadId
-            ? content.messageContent
+            ? channelMessagePreview(content)
             : undefined
       )
       .otherwise(() => undefined);
@@ -347,7 +363,8 @@ const spokenText = (notification: UnifiedNotification) =>
     .with({ tag: 'new_email' }, ({ content }) => content.snippet)
     .with(
       { tag: 'channel_invite' },
-      ({ content }) => content.messageContent ?? undefined
+      ({ content }) =>
+        withoutReplyQuotes(content.messageContent ?? '').trim() || undefined
     )
     .otherwise(() => getNotificationContent(notification));
 
@@ -418,6 +435,13 @@ export function describeInboxCard(
   if (!latest) return { who: entityName };
 
   const single = describeInboxRow(row, names);
+  if (row.type === 'team_member_joined') {
+    return {
+      who: single.action,
+      what: single.subject,
+      body: spokenText(latest),
+    };
+  }
   const metadata = latest.notification_metadata;
   const isStack = row.count > 1;
   const sender = senderOf(row, latest, names);
@@ -567,6 +591,7 @@ export function inboxCardKind(row: NotificationInboxRow): InboxCardKind {
     .with('discussion_messages', () => 'comment')
     .with('email', () => (metadata?.tag === 'reminder' ? 'reminder' : 'email'))
     .with('email_sharing_changed', () => 'email')
+    .with('team_member_joined', () => 'team_member_joined')
     .with('agent', () => 'agent')
     .with('task', () => 'task')
     .with('pull_request', () => 'pull_request')
@@ -589,10 +614,21 @@ export function describeStackItem(
   notification: UnifiedNotification,
   names: Names
 ): InboxStackItem {
+  const metadata = notification.notification_metadata;
+  if (metadata.tag === 'team_member_joined') {
+    return {
+      id: notification.id,
+      by: t('notificationsInbox.memberJoined', {
+        member: joinedMemberName(metadata.content, names.memberEmail),
+      }),
+      text: getNotificationContent(notification) ?? '',
+      at: new Date(notification.created_at),
+    };
+  }
   const sender = senderOf(row, notification, names);
   return {
     id: notification.id,
-    by: match(notification.notification_metadata.tag)
+    by: match(metadata.tag)
       .with('ping', () => pingedBy(sender))
       // Its text already says "Reacted 👍 to: …".
       .with('channel_message_reaction', () => sender ?? UNKNOWN_SENDER_NAME)

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { BaseTool } from '@core/component/AI/component/tool/BaseTool';
 import { createToolRenderer } from '@core/component/AI/component/tool/ToolRenderer';
 import { ItemPreview } from '@core/component/ItemPreview';
@@ -6,12 +7,19 @@ import GitMergeIcon from '@icon/system/regular/git-merge.svg';
 import Globe from '@icon/system/regular/globe.svg';
 import UserPlus from '@icon/system/regular/user-plus.svg';
 import { queryClient } from '@queries/client';
+import { refreshActiveGraphqlPreviewQueries } from '@queries/preview/active-queries';
+import { Skeleton } from '@ui/components/Skeleton';
 import { Show, Suspense } from 'solid-js';
 import {
   GetCompanyToolResponse,
   ListCompaniesToolResponse,
   pluralize,
 } from './components/tool-companies';
+import {
+  invalidateCrmCreateQueries,
+  refreshCrmCompanyEditLists,
+} from './queries/create-refresh';
+import { crmKeys } from './queries/keys';
 import { refreshAfterMerge } from './queries/merges';
 
 const listCompaniesHandler = createToolRenderer({
@@ -41,9 +49,6 @@ const listCompaniesHandler = createToolRenderer({
             <Show when={ctx.tool.data.search}>
               {(search) => <> matching "{search()}"</>}
             </Show>
-            <Show when={ctx.tool.data.stage}>
-              {(stage) => <> in stage {stage()}</>}
-            </Show>
           </span>
           <Show when={statusText()}>
             {(text) => (
@@ -61,11 +66,7 @@ const listCompaniesHandler = createToolRenderer({
 const getCompanyHandler = createToolRenderer({
   name: 'GetCompany',
   render: (ctx) => {
-    const statusText = () => {
-      if (!ctx.response) return undefined;
-      const data = ctx.response.data;
-      return data.stage?.label ?? data.domains[0];
-    };
+    const statusText = () => ctx.response?.data.domains[0];
 
     return (
       <BaseTool
@@ -100,7 +101,7 @@ const getCompanyHandler = createToolRenderer({
 
 function CompanyPreview(props: { companyId: string }) {
   return (
-    <Suspense>
+    <Suspense fallback={<Skeleton.Chip label="Loading company" />}>
       <ItemPreview
         class="inline-flex align-middle ring-0"
         id={props.companyId}
@@ -132,6 +133,27 @@ const createCompanyHandler = createToolRenderer({
             </>
           )}
         </Show>
+      </div>
+    </BaseTool>
+  ),
+});
+
+const setCompanyLogoHandler = createToolRenderer({
+  name: 'SetCompanyLogo',
+  handleResponse: (ctx) =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: crmKeys.company(ctx.tool.data.companyId).queryKey,
+      }),
+      invalidateCrmCreateQueries(queryClient, 'company'),
+      refreshCrmCompanyEditLists(false),
+      refreshActiveGraphqlPreviewQueries(),
+    ]).then(() => undefined),
+  render: (ctx) => (
+    <BaseTool icon={Buildings} renderContext={ctx.renderContext} type="call">
+      <div class="min-w-0 flex-1">
+        {ctx.response ? t('crmRecord.logoUpdated') : t('crmRecord.changeLogo')}{' '}
+        <CompanyPreview companyId={ctx.tool.data.companyId} />
       </div>
     </BaseTool>
   ),
@@ -181,7 +203,10 @@ const mergeRecordsHandler = createToolRenderer({
   handleResponse: (ctx) =>
     refreshAfterMerge(queryClient, {
       companies: ctx.tool.data.mergedIds,
-      contacts: [],
+      // People merged with the companies, when they shared an address.
+      contacts: (ctx.tool.data.peopleMerges ?? []).flatMap(
+        (merge) => merge.mergedIds
+      ),
     }),
   render: (ctx) => (
     <BaseTool icon={GitMergeIcon} renderContext={ctx.renderContext} type="call">
@@ -224,4 +249,5 @@ export {
   mergeRecordsHandler,
   previewMergeHandler,
   removeCompanyDomainHandler,
+  setCompanyLogoHandler,
 };

@@ -3,10 +3,12 @@ use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, Request},
 };
-use macro_authorization::{InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential};
-use model::user::UserContext;
+use macro_authorization_core::models::{
+    InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+};
 use rootcause::Report;
 use serde_json::{Value, json};
+use shared_types::user::UserContext;
 use tower::ServiceExt;
 
 #[derive(Clone)]

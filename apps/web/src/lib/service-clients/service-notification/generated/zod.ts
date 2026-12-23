@@ -16,6 +16,88 @@ export const healthHandlerResponse = zod
   );
 
 /**
+ * @summary List the authenticated user's agent sessions that have any kind turned off.
+ */
+export const listAgentSessionNotificationSettingsResponse = zod.object({
+  sessions: zod
+    .array(
+      zod
+        .object({
+          enabled: zod
+            .array(
+              zod
+                .enum([
+                  'agent_session_settled',
+                  'agent_session_waiting_for_input',
+                  'ping',
+                ])
+                .describe(
+                  'An agent session notification a user can turn off for one session.\n\nEach kind is one notification event type, which is also its wire form.\nA ping is a kind here only when it links to the session.'
+                )
+            )
+            .describe(
+              'Exactly the kinds the session notifies the user about. A kind\nturned off for the whole account stays off whatever this says.'
+            ),
+          sessionId: zod.uuid(),
+        })
+        .describe("One agent session's notification settings for the user.")
+    )
+    .describe(
+      'Every session with any kind turned off; any other session notifies\nfor every kind.'
+    ),
+});
+
+/**
+ * @summary Choose which kinds one agent session notifies the authenticated user
+about. Nobody else's notifications change. A session the user can't see
+answers 404, like one that doesn't exist.
+ */
+export const updateAgentSessionNotificationSettingsParams = zod.object({
+  session_id: zod.uuid().describe('The agent session the settings apply to.'),
+});
+
+export const updateAgentSessionNotificationSettingsBody = zod
+  .object({
+    enabled: zod
+      .array(
+        zod
+          .enum([
+            'agent_session_settled',
+            'agent_session_waiting_for_input',
+            'ping',
+          ])
+          .describe(
+            'An agent session notification a user can turn off for one session.\n\nEach kind is one notification event type, which is also its wire form.\nA ping is a kind here only when it links to the session.'
+          )
+      )
+      .describe(
+        'Exactly the kinds the session should notify the user about; the rest\nare turned off.'
+      ),
+  })
+  .describe("The user's new settings for one session, replacing the old ones.");
+
+export const updateAgentSessionNotificationSettingsResponse = zod
+  .object({
+    enabled: zod
+      .array(
+        zod
+          .enum([
+            'agent_session_settled',
+            'agent_session_waiting_for_input',
+            'ping',
+          ])
+          .describe(
+            'An agent session notification a user can turn off for one session.\n\nEach kind is one notification event type, which is also its wire form.\nA ping is a kind here only when it links to the session.'
+          )
+      )
+      .describe(
+        'Exactly the kinds the session notifies the user about. A kind\nturned off for the whole account stays off whatever this says.'
+      ),
+    sessionId: zod.uuid(),
+  })
+  .describe("One agent session's notification settings for the user.");
+
+/**
  * @summary List the authenticated user's channels that have notification settings.
  */
 export const listChannelNotificationSettingsResponse = zod.object({
@@ -36,7 +118,7 @@ export const listChannelNotificationSettingsResponse = zod.object({
                   'channel_access_requested',
                 ])
                 .describe(
-                  'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+                  'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
                 )
             )
             .nullable()
@@ -91,7 +173,7 @@ export const updateChannelNotificationSettingsBody = zod
             'channel_access_requested',
           ])
           .describe(
-            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
           )
       )
       .nullish()
@@ -130,7 +212,7 @@ export const updateChannelNotificationSettingsResponse = zod
             'channel_access_requested',
           ])
           .describe(
-            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
           )
       )
       .nullable()
@@ -165,7 +247,7 @@ export const listSectionNotificationSettingsResponse = zod.object({
                   'channel_access_requested',
                 ])
                 .describe(
-                  'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+                  'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
                 )
             )
             .describe('Kinds the section does not allow.'),
@@ -251,7 +333,7 @@ export const updateSectionNotificationSettingsBody = zod
             'channel_access_requested',
           ])
           .describe(
-            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
           )
       )
       .optional()
@@ -268,7 +350,7 @@ export const updateSectionNotificationSettingsBody = zod
             'channel_access_requested',
           ])
           .describe(
-            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
           )
       )
       .optional()
@@ -348,7 +430,7 @@ export const updateSectionNotificationSettingsResponse = zod
             'channel_access_requested',
           ])
           .describe(
-            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::domain::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
+            'A channel notification a user can turn off for one channel.\n\nEach kind is one notification event type, which is also its wire form.\nA message that mentions a document follows the kind of its message: a\ntop-level message outside a thread, a thread reply inside one (its\nproducer says which, see [`crate::models::request`]). Channel\ninvites are not here: they reach people as they join, before they could\nhave chosen anything.'
           )
       )
       .describe('Kinds the section does not allow.'),
@@ -672,6 +754,10 @@ export const listTypedNotificationsQueryParams = zod.object({
     .describe('Cursor value. Base64 encoded timestamp and item id.'),
 });
 
+export const listTypedNotificationsResponseItemsItemNotificationMetadataContentTrashedCompaniesMin = 0;
+
+export const listTypedNotificationsResponseItemsItemNotificationMetadataContentTrashedContactsMin = 0;
+
 export const listTypedNotificationsResponseItemsItemNotificationMetadataContentNumberMin = 0;
 
 export const listTypedNotificationsResponseItemsItemNotificationMetadataContentNumberMinOne = 0;
@@ -770,6 +856,12 @@ export const listTypedNotificationsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -809,6 +901,12 @@ export const listTypedNotificationsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -1332,6 +1430,12 @@ export const listTypedNotificationsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .optional()
@@ -1372,6 +1476,12 @@ export const listTypedNotificationsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -1469,7 +1579,11 @@ export const listTypedNotificationsResponse = zod
                       content: zod
                         .object({
                           reason: zod
-                            .enum(['companies_merged', 'contacts_merged'])
+                            .enum([
+                              'companies_merged',
+                              'contacts_merged',
+                              'stopped_by_admin',
+                            ])
                             .describe(
                               "Why someone's CRM email sharing rules changed without them."
                             ),
@@ -1478,9 +1592,27 @@ export const listTypedNotificationsResponse = zod
                             .describe(
                               'The team whose CRM the rules share mail with.'
                             ),
+                          trashedCompanies: zod
+                            .number()
+                            .min(
+                              listTypedNotificationsResponseItemsItemNotificationMetadataContentTrashedCompaniesMin
+                            )
+                            .nullish()
+                            .describe(
+                              "Companies the admin's removal moved to the Trash, when it stopped\nthe sharing to remove what only the recipient's mailbox added."
+                            ),
+                          trashedContacts: zod
+                            .number()
+                            .min(
+                              listTypedNotificationsResponseItemsItemNotificationMetadataContentTrashedContactsMin
+                            )
+                            .nullish()
+                            .describe(
+                              "People the admin's removal moved to the Trash, as `trashed_companies`."
+                            ),
                         })
                         .describe(
-                          "Metadata for a notice that the recipient's CRM email sharing rules\nchanged because of a teammate's action. It names no company, count or\nperson: the recipient may not be able to see them, and their rules show\nwhat changed."
+                          "Metadata for a notice that the recipient's CRM email sharing changed\nbecause of a teammate's action. It names no company or person: the\nrecipient may not be able to see them, and their rules show what changed."
                         ),
                       tag: zod.enum(['crm_email_sharing_changed']),
                     })
@@ -2851,7 +2983,7 @@ export const listTypedNotificationsResponse = zod
                                     .boolean()
                                     .optional()
                                     .describe(
-                                      'Setup gave up a second time, so the computer was released and its\npurchase refunded (and an agent teammate taken back): there is\nnothing to retry.'
+                                      'Setup gave up a second time, so the computer was released (and an\nagent teammate taken back): there is nothing to retry.'
                                     ),
                                 })
                                 .describe(
@@ -2964,6 +3096,44 @@ export const listTypedNotificationsResponse = zod
                     })
                     .describe(
                       "A runtime's owner removed the user's access to it, and agents of\ntheirs living there stopped."
+                    ),
+                  zod
+                    .object({
+                      content: zod
+                        .object({
+                          joinMethod: zod
+                            .enum([
+                              'inviteAccepted',
+                              'domainAutoJoin',
+                              'inviteLink',
+                              'teamAgent',
+                            ])
+                            .describe('How a new member joined a team.'),
+                          memberId: zod
+                            .string()
+                            .describe(
+                              "The new member's Macro user identifier."
+                            ),
+                          memberName: zod
+                            .string()
+                            .nullable()
+                            .describe(
+                              "The new member's display name, when available."
+                            ),
+                          teamId: zod
+                            .uuid()
+                            .describe('The team the member joined.'),
+                          teamName: zod
+                            .string()
+                            .describe("The team's display name."),
+                        })
+                        .describe(
+                          'A new member joined a team the recipient administers.'
+                        ),
+                      tag: zod.enum(['team_member_joined']),
+                    })
+                    .describe(
+                      'A new member joined a team the recipient administers.'
                     ),
                 ])
                 .describe(
@@ -3079,6 +3249,10 @@ export const bulkGetTypedNotificationsByEventItemIdsBody = zod
   })
   .describe('Request body for bulk-fetching notifications by event item IDs.');
 
+export const bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentTrashedCompaniesMin = 0;
+
+export const bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentTrashedContactsMin = 0;
+
 export const bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentNumberMin = 0;
 
 export const bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentNumberMinOne = 0;
@@ -3177,6 +3351,12 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -3216,6 +3396,12 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -3739,6 +3925,12 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .optional()
@@ -3779,6 +3971,12 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -3876,7 +4074,11 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                       content: zod
                         .object({
                           reason: zod
-                            .enum(['companies_merged', 'contacts_merged'])
+                            .enum([
+                              'companies_merged',
+                              'contacts_merged',
+                              'stopped_by_admin',
+                            ])
                             .describe(
                               "Why someone's CRM email sharing rules changed without them."
                             ),
@@ -3885,9 +4087,27 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                             .describe(
                               'The team whose CRM the rules share mail with.'
                             ),
+                          trashedCompanies: zod
+                            .number()
+                            .min(
+                              bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentTrashedCompaniesMin
+                            )
+                            .nullish()
+                            .describe(
+                              "Companies the admin's removal moved to the Trash, when it stopped\nthe sharing to remove what only the recipient's mailbox added."
+                            ),
+                          trashedContacts: zod
+                            .number()
+                            .min(
+                              bulkGetTypedNotificationsByEventItemIdsResponseItemsItemNotificationMetadataContentTrashedContactsMin
+                            )
+                            .nullish()
+                            .describe(
+                              "People the admin's removal moved to the Trash, as `trashed_companies`."
+                            ),
                         })
                         .describe(
-                          "Metadata for a notice that the recipient's CRM email sharing rules\nchanged because of a teammate's action. It names no company, count or\nperson: the recipient may not be able to see them, and their rules show\nwhat changed."
+                          "Metadata for a notice that the recipient's CRM email sharing changed\nbecause of a teammate's action. It names no company or person: the\nrecipient may not be able to see them, and their rules show what changed."
                         ),
                       tag: zod.enum(['crm_email_sharing_changed']),
                     })
@@ -5258,7 +5478,7 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                                     .boolean()
                                     .optional()
                                     .describe(
-                                      'Setup gave up a second time, so the computer was released and its\npurchase refunded (and an agent teammate taken back): there is\nnothing to retry.'
+                                      'Setup gave up a second time, so the computer was released (and an\nagent teammate taken back): there is nothing to retry.'
                                     ),
                                 })
                                 .describe(
@@ -5372,6 +5592,44 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                     .describe(
                       "A runtime's owner removed the user's access to it, and agents of\ntheirs living there stopped."
                     ),
+                  zod
+                    .object({
+                      content: zod
+                        .object({
+                          joinMethod: zod
+                            .enum([
+                              'inviteAccepted',
+                              'domainAutoJoin',
+                              'inviteLink',
+                              'teamAgent',
+                            ])
+                            .describe('How a new member joined a team.'),
+                          memberId: zod
+                            .string()
+                            .describe(
+                              "The new member's Macro user identifier."
+                            ),
+                          memberName: zod
+                            .string()
+                            .nullable()
+                            .describe(
+                              "The new member's display name, when available."
+                            ),
+                          teamId: zod
+                            .uuid()
+                            .describe('The team the member joined.'),
+                          teamName: zod
+                            .string()
+                            .describe("The team's display name."),
+                        })
+                        .describe(
+                          'A new member joined a team the recipient administers.'
+                        ),
+                      tag: zod.enum(['team_member_joined']),
+                    })
+                    .describe(
+                      'A new member joined a team the recipient administers.'
+                    ),
                 ])
                 .describe(
                   'Mirrors [`model_notifications::NotificationEvent`] but uses `tag` \/ `content`\nas the serde adjacently-tagged field names so it can be deserialized from the\nshape produced by [`UserNotificationRow::into_tagged`] +\n[`UserNotificationRow::into_json`].\n\nOnly includes variants whose metadata types implement the `Notification` trait.'
@@ -5435,6 +5693,10 @@ export const getTypedNotificationsByEventItemIdQueryParams = zod.object({
     .optional()
     .describe('Cursor value. Base64 encoded timestamp and item id.'),
 });
+
+export const getTypedNotificationsByEventItemIdResponseItemsItemNotificationMetadataContentTrashedCompaniesMin = 0;
+
+export const getTypedNotificationsByEventItemIdResponseItemsItemNotificationMetadataContentTrashedContactsMin = 0;
 
 export const getTypedNotificationsByEventItemIdResponseItemsItemNotificationMetadataContentNumberMin = 0;
 
@@ -5534,6 +5796,12 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -5573,6 +5841,12 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -6096,6 +6370,12 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .optional()
@@ -6136,6 +6416,12 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                         )
                         .and(
                           zod.object({
+                            hasAttachments: zod
+                              .boolean()
+                              .optional()
+                              .describe(
+                                'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                              ),
                             messageContent: zod
                               .string()
                               .describe('The message content'),
@@ -6233,7 +6519,11 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                       content: zod
                         .object({
                           reason: zod
-                            .enum(['companies_merged', 'contacts_merged'])
+                            .enum([
+                              'companies_merged',
+                              'contacts_merged',
+                              'stopped_by_admin',
+                            ])
                             .describe(
                               "Why someone's CRM email sharing rules changed without them."
                             ),
@@ -6242,9 +6532,27 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                             .describe(
                               'The team whose CRM the rules share mail with.'
                             ),
+                          trashedCompanies: zod
+                            .number()
+                            .min(
+                              getTypedNotificationsByEventItemIdResponseItemsItemNotificationMetadataContentTrashedCompaniesMin
+                            )
+                            .nullish()
+                            .describe(
+                              "Companies the admin's removal moved to the Trash, when it stopped\nthe sharing to remove what only the recipient's mailbox added."
+                            ),
+                          trashedContacts: zod
+                            .number()
+                            .min(
+                              getTypedNotificationsByEventItemIdResponseItemsItemNotificationMetadataContentTrashedContactsMin
+                            )
+                            .nullish()
+                            .describe(
+                              "People the admin's removal moved to the Trash, as `trashed_companies`."
+                            ),
                         })
                         .describe(
-                          "Metadata for a notice that the recipient's CRM email sharing rules\nchanged because of a teammate's action. It names no company, count or\nperson: the recipient may not be able to see them, and their rules show\nwhat changed."
+                          "Metadata for a notice that the recipient's CRM email sharing changed\nbecause of a teammate's action. It names no company or person: the\nrecipient may not be able to see them, and their rules show what changed."
                         ),
                       tag: zod.enum(['crm_email_sharing_changed']),
                     })
@@ -7615,7 +7923,7 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                                     .boolean()
                                     .optional()
                                     .describe(
-                                      'Setup gave up a second time, so the computer was released and its\npurchase refunded (and an agent teammate taken back): there is\nnothing to retry.'
+                                      'Setup gave up a second time, so the computer was released (and an\nagent teammate taken back): there is nothing to retry.'
                                     ),
                                 })
                                 .describe(
@@ -7728,6 +8036,44 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                     })
                     .describe(
                       "A runtime's owner removed the user's access to it, and agents of\ntheirs living there stopped."
+                    ),
+                  zod
+                    .object({
+                      content: zod
+                        .object({
+                          joinMethod: zod
+                            .enum([
+                              'inviteAccepted',
+                              'domainAutoJoin',
+                              'inviteLink',
+                              'teamAgent',
+                            ])
+                            .describe('How a new member joined a team.'),
+                          memberId: zod
+                            .string()
+                            .describe(
+                              "The new member's Macro user identifier."
+                            ),
+                          memberName: zod
+                            .string()
+                            .nullable()
+                            .describe(
+                              "The new member's display name, when available."
+                            ),
+                          teamId: zod
+                            .uuid()
+                            .describe('The team the member joined.'),
+                          teamName: zod
+                            .string()
+                            .describe("The team's display name."),
+                        })
+                        .describe(
+                          'A new member joined a team the recipient administers.'
+                        ),
+                      tag: zod.enum(['team_member_joined']),
+                    })
+                    .describe(
+                      'A new member joined a team the recipient administers.'
                     ),
                 ])
                 .describe(
@@ -7887,6 +8233,10 @@ export const getTypedNotificationByIdParams = zod.object({
   notification_id: zod.uuid().describe('ID of the notification'),
 });
 
+export const getTypedNotificationByIdResponseNotificationMetadataContentTrashedCompaniesMin = 0;
+
+export const getTypedNotificationByIdResponseNotificationMetadataContentTrashedContactsMin = 0;
+
 export const getTypedNotificationByIdResponseNotificationMetadataContentNumberMin = 0;
 
 export const getTypedNotificationByIdResponseNotificationMetadataContentNumberMinOne = 0;
@@ -7979,6 +8329,12 @@ export const getTypedNotificationByIdResponse = zod
                 .describe('Common metadata for notifications on channels')
                 .and(
                   zod.object({
+                    hasAttachments: zod
+                      .boolean()
+                      .optional()
+                      .describe(
+                        'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                      ),
                     messageContent: zod
                       .string()
                       .describe('The message content'),
@@ -8016,6 +8372,12 @@ export const getTypedNotificationByIdResponse = zod
                 .describe('Common metadata for notifications on channels')
                 .and(
                   zod.object({
+                    hasAttachments: zod
+                      .boolean()
+                      .optional()
+                      .describe(
+                        'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                      ),
                     messageContent: zod
                       .string()
                       .describe('The message content'),
@@ -8483,6 +8845,12 @@ export const getTypedNotificationByIdResponse = zod
                 .describe('Common metadata for notifications on channels')
                 .and(
                   zod.object({
+                    hasAttachments: zod
+                      .boolean()
+                      .optional()
+                      .describe(
+                        'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                      ),
                     messageContent: zod
                       .string()
                       .optional()
@@ -8521,6 +8889,12 @@ export const getTypedNotificationByIdResponse = zod
                 .describe('Common metadata for notifications on channels')
                 .and(
                   zod.object({
+                    hasAttachments: zod
+                      .boolean()
+                      .optional()
+                      .describe(
+                        'Whether the message includes attachments. Stored with the notification\nso a message that is only an attachment still has a preview.'
+                      ),
                     messageContent: zod
                       .string()
                       .describe('The message content'),
@@ -8614,16 +8988,38 @@ export const getTypedNotificationByIdResponse = zod
               content: zod
                 .object({
                   reason: zod
-                    .enum(['companies_merged', 'contacts_merged'])
+                    .enum([
+                      'companies_merged',
+                      'contacts_merged',
+                      'stopped_by_admin',
+                    ])
                     .describe(
                       "Why someone's CRM email sharing rules changed without them."
                     ),
                   teamId: zod
                     .uuid()
                     .describe('The team whose CRM the rules share mail with.'),
+                  trashedCompanies: zod
+                    .number()
+                    .min(
+                      getTypedNotificationByIdResponseNotificationMetadataContentTrashedCompaniesMin
+                    )
+                    .nullish()
+                    .describe(
+                      "Companies the admin's removal moved to the Trash, when it stopped\nthe sharing to remove what only the recipient's mailbox added."
+                    ),
+                  trashedContacts: zod
+                    .number()
+                    .min(
+                      getTypedNotificationByIdResponseNotificationMetadataContentTrashedContactsMin
+                    )
+                    .nullish()
+                    .describe(
+                      "People the admin's removal moved to the Trash, as `trashed_companies`."
+                    ),
                 })
                 .describe(
-                  "Metadata for a notice that the recipient's CRM email sharing rules\nchanged because of a teammate's action. It names no company, count or\nperson: the recipient may not be able to see them, and their rules show\nwhat changed."
+                  "Metadata for a notice that the recipient's CRM email sharing changed\nbecause of a teammate's action. It names no company or person: the\nrecipient may not be able to see them, and their rules show what changed."
                 ),
               tag: zod.enum(['crm_email_sharing_changed']),
             })
@@ -9887,7 +10283,7 @@ export const getTypedNotificationByIdResponse = zod
                             .boolean()
                             .optional()
                             .describe(
-                              'Setup gave up a second time, so the computer was released and its\npurchase refunded (and an agent teammate taken back): there is\nnothing to retry.'
+                              'Setup gave up a second time, so the computer was released (and an\nagent teammate taken back): there is nothing to retry.'
                             ),
                         })
                         .describe(
@@ -9993,6 +10389,34 @@ export const getTypedNotificationByIdResponse = zod
             .describe(
               "A runtime's owner removed the user's access to it, and agents of\ntheirs living there stopped."
             ),
+          zod
+            .object({
+              content: zod
+                .object({
+                  joinMethod: zod
+                    .enum([
+                      'inviteAccepted',
+                      'domainAutoJoin',
+                      'inviteLink',
+                      'teamAgent',
+                    ])
+                    .describe('How a new member joined a team.'),
+                  memberId: zod
+                    .string()
+                    .describe("The new member's Macro user identifier."),
+                  memberName: zod
+                    .string()
+                    .nullable()
+                    .describe("The new member's display name, when available."),
+                  teamId: zod.uuid().describe('The team the member joined.'),
+                  teamName: zod.string().describe("The team's display name."),
+                })
+                .describe(
+                  'A new member joined a team the recipient administers.'
+                ),
+              tag: zod.enum(['team_member_joined']),
+            })
+            .describe('A new member joined a team the recipient administers.'),
         ])
         .describe(
           'Mirrors [`model_notifications::NotificationEvent`] but uses `tag` \/ `content`\nas the serde adjacently-tagged field names so it can be deserialized from the\nshape produced by [`UserNotificationRow::into_tagged`] +\n[`UserNotificationRow::into_json`].\n\nOnly includes variants whose metadata types implement the `Notification` trait.'

@@ -1,5 +1,4 @@
 import { fireAndForget } from '@core/util/fireAndForget';
-import { refreshSharedAccess } from '@queries/access-requests/requests';
 import { calendarKeys } from '@queries/calendar/keys';
 import { queryClient } from '@queries/client';
 import { computerKeys } from '@queries/computers/keys';
@@ -9,10 +8,10 @@ import { messageKeys } from '@queries/messages/keys';
 import { invalidateEntityNotifications } from '@queries/notification/user-notifications';
 import { refreshEmailFollowup } from '@queries/reminders/email-refresh';
 import { teamKeys } from '@queries/team/keys';
+import { invalidateTeam } from '@queries/team/teams';
 import { onCleanup } from 'solid-js';
 import { match, P } from 'ts-pattern';
-import { shareEntity } from '../access-requests/core/types';
-import { passwordKeys } from '../passwords/queries/keys';
+import { invalidateAgentAccessStates } from '../passwords/queries/agent-requests';
 import { scheduledActionKeys } from '../routines/queries/keys';
 import type { NotificationSource } from './notification-source';
 import type { UnifiedNotification } from './types';
@@ -45,15 +44,11 @@ async function refreshDeliveredEmailReminder(threadId: string) {
  */
 export function handleNotificationUpdate(notification: UnifiedNotification) {
   match(notification.notification_metadata)
+    // The access_requests_changed push sent with each of these refreshes
+    // what it changed (`useAccessRequestInvalidations`).
     .with(
       { tag: P.union('entity_access_requested', 'entity_access_granted') },
-      () => {
-        const entity = shareEntity(
-          notification.entity_type,
-          notification.entity_id
-        );
-        if (entity) refreshSharedAccess(entity);
-      }
+      () => {}
     )
     .with(
       { tag: 'channel_mention' },
@@ -97,11 +92,12 @@ export function handleNotificationUpdate(notification: UnifiedNotification) {
         queryKey: calendarKeys.joinRequests(content.eventId).queryKey,
       });
     })
-    // An open item's pane lists the new agent request.
+    // An open item's pane and the agent's teammate sidebar list the new request.
     .with({ tag: 'password_access_requested' }, () => {
-      queryClient.invalidateQueries({
-        queryKey: passwordKeys.agentRequests._def,
-      });
+      fireAndForget(
+        invalidateAgentAccessStates(queryClient),
+        'notifications.password-access-requested'
+      );
     })
     .with({ tag: 'crm_discussion' }, () => {
       const parent = {
@@ -170,6 +166,9 @@ export function handleNotificationUpdate(notification: UnifiedNotification) {
         ),
         'notifications'
       );
+    })
+    .with({ tag: 'team_member_joined' }, ({ content }) => {
+      fireAndForget(invalidateTeam(content.teamId), 'notifications');
     })
     .with({ tag: 'invite_to_team' }, () => {
       queryClient.invalidateQueries({

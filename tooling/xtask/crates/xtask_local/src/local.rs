@@ -22,6 +22,7 @@ pub mod capsolver_emulator;
 pub mod cf_tunnel;
 pub mod cli;
 pub mod computers;
+pub mod connector;
 pub mod content_key;
 pub mod db;
 pub mod docker;
@@ -35,6 +36,7 @@ pub mod google_emulator;
 mod grafana_forwarder;
 pub mod identity;
 pub mod instance;
+pub mod internal_rpc;
 pub mod inventory;
 pub mod kafka;
 pub mod kickstart;
@@ -58,6 +60,7 @@ pub mod staleness;
 pub mod status;
 pub mod summary;
 pub mod supervisor;
+pub mod teammate_runtime;
 mod telemetry;
 pub mod tls;
 pub mod validate;
@@ -515,6 +518,13 @@ pub(crate) fn bring_up(
             computers: computers::Computers::new(mode, plan.computers, instance),
         });
     }
+
+    // LocalStack and the database are up: release the runtime built beside
+    // the images, before the harness's first rollout pass.
+    teammate_runtime::publish(
+        stage,
+        &computers::Computers::new(mode, plan.computers, instance),
+    )?;
 
     // Pin a Nix binary set before anything mounts it. Dry runs may have no
     // binaries at all.
@@ -1001,7 +1011,17 @@ fn prepare(
     // Build the runtime image (idempotent) and the service binaries.
     let target = arch::detect()?;
     build::ensure_runtime_image(stage, target, false)?;
-    let binaries = build_service_binaries(stage, mode, instance, args, target, infra_only)?;
+    let binaries = std::thread::scope(|scope| {
+        let runtime = (!infra_only).then(|| {
+            scope.spawn(|| teammate_runtime::build(stage, computers, args.build.no_build))
+        });
+        let binaries = build_service_binaries(stage, mode, instance, args, target, infra_only);
+        if let Some(lane) = runtime {
+            lane.join()
+                .map_err(|_| anyhow::anyhow!("teammate runtime build panicked"))??;
+        }
+        binaries
+    })?;
 
     // Generate the override + the Caddyfile (the frontend reaches the services
     // through the proxy in every mode), and — for the self-contained local
@@ -1919,8 +1939,15 @@ pub fn gen_compose_only(args: &cli::ComposeArgs) -> Result<()> {
     let binaries = build::BinariesDir::TargetDir(workspace_root().join(target.debug_dir()));
     // No env is resolved here, so the sidecars are those of a stack without
     // integration secrets: the Gmail and Outlook emulators, and no Gmail
-    // forwarder.
-    let sidecars = gen_compose::Sidecars::from_env(Mode::Local, &std::collections::BTreeMap::new());
+    // forwarder; and the connector when the instance's last env ran it.
+    let mut env = std::collections::BTreeMap::new();
+    if let Ok(last) = dotenvy::from_path_iter(instance.artifact_dir().join("local.generated.env")) {
+        env.extend(
+            last.filter_map(Result::ok)
+                .filter(|(key, _)| key == connector::CHECKOUT_VAR),
+        );
+    }
+    let sidecars = gen_compose::Sidecars::from_env(Mode::Local, &env);
     let path = gen_compose::generate(
         Mode::Local,
         &instance,

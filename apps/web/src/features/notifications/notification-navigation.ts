@@ -10,6 +10,7 @@ import {
   getChannelParams,
   navigateToChannelMessage,
 } from '@block-channel/utils/link';
+import { markdownCommentRoute } from '@block-md/markdown-route';
 import { prefetchChannelTarget } from '@channel/queries/prefetch-channel-target';
 import { contentReference } from '@components/app/split-layout/content-reference';
 import type {
@@ -58,6 +59,7 @@ import {
   getMostRecentNotification,
   stackNotifications,
 } from './notification-stacking';
+import { joinedTeamId } from './team-member-joined';
 import type { UnifiedNotification } from './types';
 
 /**
@@ -137,12 +139,22 @@ function openSplitIfNotOpen(
     existing.activate();
     options.onApplied?.();
   } else {
-    const content = contentReference(type, id);
-    openContent(
-      layoutManager,
-      options.state ? { ...content, state: options.state } : content,
-      options
-    );
+    let content = contentReference(type, id);
+    if (options.state) content = { ...content, state: options.state };
+    // A touch page takes a markdown document's comment from its route; it has
+    // no handle to send the comment to yet.
+    const commentRoute = isTouchDevice()
+      ? markdownCommentRoute({ type, id, params: options.params })
+      : undefined;
+    if (commentRoute) {
+      openContent(
+        layoutManager,
+        { ...content, entryMetadata: { search: commentRoute } },
+        options
+      );
+      return;
+    }
+    openContent(layoutManager, content, options);
   }
   if (options.params && type !== 'component') {
     goToLocationInSplit(layoutManager, type, id, options.params).catch(
@@ -868,6 +880,16 @@ function getSupportedHandler(
             { newSplit, sourceHandle, onApplied }
           );
       })
+      .with('team_member_joined', () => {
+        const teamId = joinedTeamId(notification);
+        if (!teamId) return null;
+        return async (lm: SplitManager, newSplit = false) =>
+          openTeamMembersSettings(
+            lm,
+            { newSplit, sourceHandle, onApplied },
+            teamId
+          );
+      })
       .with('inbox_reauth_required', () => null)
       // Opens where the recipient reviews their CRM email sharing rules.
       .with('crm_email_sharing_changed', () => {
@@ -993,40 +1015,29 @@ export function openRuntimesSettings(
   );
 }
 
-/** Settings → Billing, where a declined card is updated. */
-export function openBillingSettings(
-  layoutManager: SplitManager,
-  options: OpenOptions
-) {
-  openContent(
-    layoutManager,
-    {
-      type: 'component',
-      id: 'settings',
-      entryMetadata: {
-        route: paneRoute({ id: 'settings', params: { tab: 'billing' } }),
-      },
-    },
-    options
-  );
-}
-
-/** Settings → Members, where an agent teammate's row shows its setup. */
+/** Settings → Members for the specified team, or for the viewer's current team. */
 export function openTeamMembersSettings(
   layoutManager: SplitManager,
-  options: OpenOptions
+  options: OpenOptions,
+  teamId?: string
 ) {
-  openContent(
-    layoutManager,
-    {
-      type: 'component',
-      id: 'settings',
-      entryMetadata: {
-        route: paneRoute({ id: 'settings', params: { tab: 'team-members' } }),
-      },
+  const content: SplitContent = {
+    type: 'component',
+    id: 'settings',
+    entryMetadata: {
+      route: paneRoute({
+        id: 'settings',
+        params: { tab: 'team-members', teamId },
+      }),
     },
-    options
-  );
+  };
+  const result = openContentWithResult(layoutManager, content, options);
+  if (result?.status === 'reused')
+    result.split?.replace({
+      next: content,
+      mergeHistory: true,
+      referredFrom: null,
+    });
 }
 
 /**

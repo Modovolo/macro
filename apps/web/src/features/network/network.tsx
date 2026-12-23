@@ -1,4 +1,3 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import {
@@ -10,18 +9,19 @@ import type { QueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { queryReadyGate } from '@queries/gate';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { Match, Show, Switch } from 'solid-js';
 import { useNetworkStatusQuery } from './queries/status';
 import { NetworkOverview } from './views/network-overview';
 
 function Loading() {
   return (
-    <ListSkeleton.Root label={t('network.loading')}>
+    <Skeleton.Root label={t('network.loading')}>
       <div class="flex flex-col gap-3">
-        <ListSkeleton.Bar class="h-20 w-full rounded-xl" />
-        <ListSkeleton.Bar class="h-40 w-full rounded-xl" />
+        <Skeleton.Box class="h-20 w-full rounded-xl" />
+        <Skeleton.Box class="h-40 w-full rounded-xl" />
       </div>
-    </ListSkeleton.Root>
+    </Skeleton.Root>
   );
 }
 

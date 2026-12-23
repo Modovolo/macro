@@ -5,8 +5,11 @@ import {
 import { userNameCache } from '@queries/auth/user-name-cache-runtime';
 import { AccountStatus } from '@service-auth/generated/schemas/accountStatus';
 import { getOwner, onCleanup } from 'solid-js';
-import { type MacroId, macroIdToEmail } from './macroId';
+import { type MacroId, macroIdToEmail, tryMacroId } from './macroId';
+import { isPlaceholderAddress, shownEmail } from './shown-email';
 import type { UserNameItem, UserNamePreviewFetcher } from './types';
+
+export { isPlaceholderAddress, shownEmail };
 
 /** Initials from structured names, falling back to the email's first letter. */
 export function getInitials(
@@ -54,6 +57,7 @@ function getUserNameItem(id: MacroId): UserNameItem {
     lastName: value.name?.last_name ?? undefined,
     isAgent: value.name?.is_agent,
     status: value.name?.status,
+    email: value.name?.email,
   };
 }
 function display(
@@ -62,8 +66,10 @@ function display(
   options?: DisplayNameOptions
 ): string {
   const email = macroIdToEmail(id);
+  // An agent teammate's placeholder is never shown, even before its name
+  // arrives; the part before its `@` is its name as it was invited.
   const fallback =
-    options?.emailFallback === 'local-part'
+    options?.emailFallback === 'local-part' || isPlaceholderAddress(email)
       ? email.split('@')[0] || email
       : email;
   if (item.loading) return fallback;
@@ -80,6 +86,30 @@ export function getDisplayName(
 ): string {
   return id ? display(getUserNameItem(id), id, options) : '';
 }
+/** Reactive `shownEmail`; it reads names only for agent teammates. */
+export function getShownEmail(
+  id: MacroId | undefined | null
+): string | undefined {
+  if (!id) return undefined;
+  if (!isPlaceholderAddress(macroIdToEmail(id))) return macroIdToEmail(id);
+  return shownEmail(id, getUserNameItem(id));
+}
+
+/**
+ * The address to show for a user id, or for a bare address when there is no
+ * account id: `getShownEmail` for an account, else the address unless it is a
+ * placeholder.
+ */
+export function getShownEmailFor(
+  id: string | undefined | null,
+  email?: string | null
+): string | undefined {
+  const macroId = id ? tryMacroId(id) : undefined;
+  if (macroId) return getShownEmail(macroId);
+  if (!email || isPlaceholderAddress(email)) return undefined;
+  return email;
+}
+
 /** Agent metadata shares the same bounded, account-scoped name value owner. */
 export function isAgentAccount(id: MacroId | undefined | null): boolean {
   return !!id && getUserNameItem(id).isAgent === true;
@@ -130,6 +160,7 @@ function useUserNameItem(id: MacroId) {
           last_name: value.lastName,
           is_agent: value.isAgent,
           status: value.status,
+          email: value.email,
         });
     },
   };

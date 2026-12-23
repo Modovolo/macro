@@ -8,6 +8,7 @@ import {
 } from '../ai-usage-limit';
 import { getCreateComputerScreenTicketUrl } from './generated/client';
 import type {
+  AgentDefaultsBody,
   AgentModeChoiceResponse,
   AgentRepositoriesResponse,
   AgentRepositoryBranchesResponse,
@@ -20,6 +21,7 @@ import type {
   ArchiveCause,
   AutoArchiveOverridesBody,
   AutoArchivePreferencesBody,
+  BrowserNetworkEvents,
   CodingPreferencesBody,
   ControlRequest,
   ControlResponse,
@@ -51,6 +53,7 @@ import {
 } from './no-runtime-access';
 
 export type {
+  AgentDefaultsBody,
   ArchiveCause,
   AutoArchiveOverridesBody,
   AutoArchivePreferencesBody,
@@ -196,6 +199,15 @@ export const agentHarnessServiceClient = {
     return url.toString();
   },
 
+  /**
+   * An agent teammate's browser network changes, newest first: how its
+   * browser reaches the web. Its team's owner and admins only.
+   */
+  browserNetworkEvents(agentUserId: string, limit: number) {
+    return fetchWithToken<BrowserNetworkEvents>(
+      `${agentHarnessHost}/team_agents/${encodeURIComponent(agentUserId)}/browser_network/events?limit=${limit}`
+    );
+  },
   /** Voices an agent teammate can speak with on calls. Team admins only. */
   voices() {
     return fetchWithToken<Voice[]>(`${agentHarnessHost}/voices`);
@@ -466,6 +478,24 @@ export const agentHarnessServiceClient = {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(preferences),
+      }
+    );
+  },
+
+  getAgentDefaults() {
+    return fetchWithToken<AgentDefaultsBody>(
+      `${agentHarnessHost}/agent-defaults`,
+      { method: 'GET' }
+    );
+  },
+
+  setAgentDefaults(defaults: AgentDefaultsBody) {
+    return fetchWithToken<AgentDefaultsBody>(
+      `${agentHarnessHost}/agent-defaults`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(defaults),
       }
     );
   },

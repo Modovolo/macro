@@ -7,9 +7,8 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use macro_authorization::{
-    MacroAuthorizationExtractor, MacroAuthorizationService, MacroAuthorizationState, UserOnly,
-};
+use macro_authorization_core::ports::MacroAuthorizationService;
+use macro_authorization_inbound::{MacroAuthorizationExtractor, MacroAuthorizationState, UserOnly};
 use reqwest::{Client, Url, header::HeaderValue};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, sync::Arc, time::Duration};

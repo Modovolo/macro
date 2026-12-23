@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { type TranslationKey, t } from '@app/lib/i18n';
 import { useAddInboxFlow } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
@@ -22,18 +23,18 @@ import {
 
 const WEEK_START_OPTIONS: Array<{
   value: CalendarWeekStart;
-  label: string;
+  label: TranslationKey;
 }> = [
-  { value: 0, label: 'Sunday' },
-  { value: 1, label: 'Monday' },
+  { value: 0, label: 'calendar.settingsMenuSunday' },
+  { value: 1, label: 'calendar.settingsMenuMonday' },
 ];
 
 const TIME_FORMAT_OPTIONS: Array<{
   value: CalendarTimeFormat;
-  label: string;
+  label: TranslationKey;
 }> = [
-  { value: '12-hour', label: '12-hour' },
-  { value: '24-hour', label: '24-hour' },
+  { value: '12-hour', label: 'calendar.settingsMenuTwelveHour' },
+  { value: '24-hour', label: 'calendar.settingsMenuTwentyFourHour' },
 ];
 
 export function createCalendarSettingsControls() {
@@ -43,18 +44,20 @@ export function createCalendarSettingsControls() {
   const [turnOffTarget, setTurnOffTarget] =
     createSignal<TurnOffCalendarTarget | null>(null);
 
-  const weekStartLabel = createMemo(
-    () =>
+  const weekStartLabel = createMemo(() =>
+    t(
       WEEK_START_OPTIONS.find(
         (option) => option.value === calendarView.displaySettings.weekStartsOn
-      )?.label ?? 'Sunday'
+      )?.label ?? 'calendar.settingsMenuSunday'
+    )
   );
 
-  const timeFormatLabel = createMemo(
-    () =>
+  const timeFormatLabel = createMemo(() =>
+    t(
       TIME_FORMAT_OPTIONS.find(
         (option) => option.value === calendarView.displaySettings.timeFormat
-      )?.label ?? '12-hour'
+      )?.label ?? 'calendar.settingsMenuTwelveHour'
+    )
   );
 
   const changeShowWeekends = (showWeekends: boolean) => {
@@ -112,7 +115,7 @@ export function createCalendarSettingsControls() {
   const connectAnotherAccount = () => {
     calendarView.closeEventDetails();
     fireAndForget(
-      startAddInbox({ scopes: 'gmail_and_calendar' }),
+      startAddInbox({ scopes: 'gmail_and_calendar', purpose: 'calendar' }),
       'calendar-settings'
     );
   };
@@ -132,13 +135,30 @@ export function createCalendarSettingsControls() {
   };
 }
 
-type CalendarSettingsControls = ReturnType<
-  typeof createCalendarSettingsControls
->;
+export interface CalendarSettingsMenuControls {
+  calendarView: {
+    displaySettings: {
+      showWeekends: boolean;
+      weekStartsOn: CalendarWeekStart;
+      timeFormat: CalendarTimeFormat;
+    };
+  };
+  weekStartLabel: () => string;
+  timeFormatLabel: () => string;
+  changeShowWeekends: (showWeekends: boolean) => void;
+  changeWeekStartsOn: (weekStartsOn: CalendarWeekStart) => void;
+  changeTimeFormat: (timeFormat: CalendarTimeFormat) => void;
+  accounts: () => CalendarAccount[];
+  runAccountAction: (account: CalendarAccount) => void;
+  connectAnotherAccount: () => void;
+  turnOffTarget: () => TurnOffCalendarTarget | null;
+  clearTurnOffTarget: () => void;
+}
 
 function DesktopCalendarSettings(props: {
-  controls: CalendarSettingsControls;
+  controls: CalendarSettingsMenuControls;
   sidebar?: boolean;
+  triggerRef?: (element: HTMLButtonElement) => void;
 }) {
   const controls = props.controls;
   const calendarView = controls.calendarView;
@@ -146,6 +166,7 @@ function DesktopCalendarSettings(props: {
   return (
     <Dropdown placement={props.sidebar ? 'top-end' : 'bottom-end'}>
       <Dropdown.Trigger
+        ref={props.triggerRef}
         variant="ghost"
         size={props.sidebar ? 'md' : 'icon-lg'}
         class={
@@ -153,33 +174,37 @@ function DesktopCalendarSettings(props: {
             ? 'h-(--sidebar-row-height) w-full justify-start gap-(--sidebar-label-gap) rounded-lg border-transparent bg-transparent px-(--sidebar-item-inset) text-left font-normal touch:h-11'
             : 'shrink-0 border-transparent bg-transparent'
         }
-        aria-label="Calendar settings"
+        aria-label={t('calendar.settingsMenuLabel')}
       >
         <Show when={props.sidebar} fallback={<GearIcon class="size-5" />}>
           <ViewSidebar.Icon>
             <GearIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
           </ViewSidebar.Icon>
-          <span class="min-w-0 truncate">Settings</span>
+          <span class="min-w-0 truncate">{t('nav.settings')}</span>
         </Show>
       </Dropdown.Trigger>
       <Dropdown.Content
-        class="w-60 max-w-[calc(100vw-1rem)]"
+        class="min-w-60 max-w-[min(18rem,calc(100vw-1rem))]"
         onPointerDownOutside={closeMenuWithoutCreatingEvent}
       >
         <Dropdown.Group>
-          <Dropdown.GroupLabel>Display</Dropdown.GroupLabel>
+          <Dropdown.GroupLabel>
+            {t('calendar.settingsMenuDisplay')}
+          </Dropdown.GroupLabel>
           <Dropdown.CheckboxItem
             checked={calendarView.displaySettings.showWeekends}
             closeOnSelect={false}
             onChange={controls.changeShowWeekends}
           >
-            <span class="flex-1 truncate">Show weekends</span>
+            <span class="flex-1 truncate">
+              {t('calendar.settingsMenuShowWeekends')}
+            </span>
           </Dropdown.CheckboxItem>
 
           <Dropdown.Sub>
             <Dropdown.SubTrigger>
               <span class="min-w-0 flex-1 truncate text-xs text-ink-muted">
-                Week starts on
+                {t('calendar.settingsMenuWeekStartsOn')}
               </span>
               <span class="text-sm font-medium text-ink">
                 {controls.weekStartLabel()}
@@ -202,7 +227,7 @@ function DesktopCalendarSettings(props: {
                         closeOnSelect
                         value={String(option.value)}
                       >
-                        <span class="flex-1">{option.label}</span>
+                        <span class="flex-1">{t(option.label)}</span>
                         <Dropdown.ItemIndicator>
                           <CheckIcon class="size-3.5 text-accent" />
                         </Dropdown.ItemIndicator>
@@ -217,7 +242,7 @@ function DesktopCalendarSettings(props: {
           <Dropdown.Sub>
             <Dropdown.SubTrigger>
               <span class="min-w-0 flex-1 truncate text-xs text-ink-muted">
-                Time format
+                {t('calendar.settingsMenuTimeFormat')}
               </span>
               <span class="text-sm font-medium text-ink">
                 {controls.timeFormatLabel()}
@@ -235,7 +260,7 @@ function DesktopCalendarSettings(props: {
                   <For each={TIME_FORMAT_OPTIONS}>
                     {(option) => (
                       <Dropdown.RadioItem closeOnSelect value={option.value}>
-                        <span class="flex-1">{option.label}</span>
+                        <span class="flex-1">{t(option.label)}</span>
                         <Dropdown.ItemIndicator>
                           <CheckIcon class="size-3.5 text-accent" />
                         </Dropdown.ItemIndicator>
@@ -249,7 +274,9 @@ function DesktopCalendarSettings(props: {
         </Dropdown.Group>
 
         <Dropdown.Group>
-          <Dropdown.GroupLabel>Accounts</Dropdown.GroupLabel>
+          <Dropdown.GroupLabel>
+            {t('calendar.settingsMenuAccounts')}
+          </Dropdown.GroupLabel>
           <For each={controls.accounts()}>
             {(account) => (
               <Dropdown.Item
@@ -267,9 +294,11 @@ function DesktopCalendarSettings(props: {
                   }}
                 >
                   {match(account.action)
-                    .with('enable', () => 'Enable')
-                    .with('reconnect', () => 'Reconnect')
-                    .with('turnOff', () => 'Turn off')
+                    .with('enable', () => t('calendar.settingsMenuEnable'))
+                    .with('reconnect', () =>
+                      t('calendar.settingsMenuReconnect')
+                    )
+                    .with('turnOff', () => t('calendar.settingsMenuTurnOff'))
                     .exhaustive()}
                 </span>
               </Dropdown.Item>
@@ -281,9 +310,11 @@ function DesktopCalendarSettings(props: {
           >
             <PlusIcon class="size-3.5 shrink-0 text-ink-muted" />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate">Connect another account</span>
+              <span class="truncate">
+                {t('calendar.settingsMenuConnectAccount')}
+              </span>
               <span class="truncate text-xs text-ink-muted">
-                Email and calendar together
+                {t('calendar.settingsMenuConnectAccountDetail')}
               </span>
             </span>
           </Dropdown.Item>
@@ -297,15 +328,27 @@ function DesktopCalendarSettings(props: {
  * Calendar display settings menu. The turn-off confirmation lives outside the
  * menu so it survives the menu closing on select.
  */
-export function CalendarSettingsDropdown(props: { sidebar?: boolean }) {
-  const controls = createCalendarSettingsControls();
+export function CalendarSettingsDropdown(props: {
+  sidebar?: boolean;
+  /** Override for tests; production callers read from calendar contexts. */
+  controls?: CalendarSettingsMenuControls;
+}) {
+  const controls = props.controls ?? createCalendarSettingsControls();
+  let trigger: HTMLButtonElement | undefined;
 
   return (
     <>
-      <DesktopCalendarSettings controls={controls} sidebar={props.sidebar} />
+      <DesktopCalendarSettings
+        controls={controls}
+        sidebar={props.sidebar}
+        triggerRef={(element) => {
+          trigger = element;
+        }}
+      />
       <TurnOffCalendarDialog
         target={controls.turnOffTarget()}
         onClose={controls.clearTurnOffTarget}
+        returnFocus={() => trigger}
       />
     </>
   );

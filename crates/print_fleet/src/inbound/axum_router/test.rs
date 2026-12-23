@@ -1,9 +1,10 @@
 use super::*;
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
-use macro_authorization::{
-    CODE_EXECUTION_HEADER, InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+use macro_authorization_core::models::{
+    InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
 };
+use macro_authorization_inbound::CODE_EXECUTION_HEADER;
 use model_user::UserContext;
 use rootcause::Report;
 use serde_json::{Value, json};

@@ -439,10 +439,33 @@ function mapGraphqlNotificationMetadata(
           },
         }) satisfies NotifEventMember<'inbox_reauth_required'>
     )
+    .with({ __typename: 'GraphqlTeamMemberJoinedMetadata' }, (metadata) => {
+      const joinMethod = match(metadata.teamMemberJoinedJoinMethod)
+        .with('INVITE_ACCEPTED', () => 'inviteAccepted' as const)
+        .with('DOMAIN_AUTO_JOIN', () => 'domainAutoJoin' as const)
+        .with('INVITE_LINK', () => 'inviteLink' as const)
+        .with('TEAM_AGENT', () => 'teamAgent' as const)
+        .exhaustive(() => undefined);
+      if (!joinMethod) return unexpectedNotificationMetadata();
+
+      return {
+        tag: 'team_member_joined',
+        content: {
+          teamId: metadata.teamMemberJoinedTeamId,
+          teamName: metadata.teamMemberJoinedTeamName,
+          memberId: metadata.teamMemberJoinedMemberId,
+          memberName: metadata.teamMemberJoinedMemberName,
+          joinMethod,
+        },
+      } satisfies NotifEventMember<'team_member_joined'>;
+    })
     .with(
       { __typename: 'GraphqlCrmEmailSharingChangedMetadata' },
-      (metadata) =>
-        ({
+      (metadata) => {
+        const trashedCompanies =
+          metadata.crmEmailSharingChangedTrashedCompanies;
+        const trashedContacts = metadata.crmEmailSharingChangedTrashedContacts;
+        return {
           tag: 'crm_email_sharing_changed',
           content: {
             teamId: metadata.crmEmailSharingChangedTeamId,
@@ -450,9 +473,14 @@ function mapGraphqlNotificationMetadata(
             reason: match(metadata.crmEmailSharingChangedReason)
               .with('COMPANIES_MERGED', () => 'companies_merged' as const)
               .with('CONTACTS_MERGED', () => 'contacts_merged' as const)
+              .with('STOPPED_BY_ADMIN', () => 'stopped_by_admin' as const)
               .exhaustive(() => 'companies_merged' as const),
+            // Only an admin's stop since counts existed carries them.
+            ...(trashedCompanies != null && { trashedCompanies }),
+            ...(trashedContacts != null && { trashedContacts }),
           },
-        }) satisfies NotifEventMember<'crm_email_sharing_changed'>
+        } satisfies NotifEventMember<'crm_email_sharing_changed'>;
+      }
     )
     .with(
       { __typename: 'GraphqlRoutineRunFinishedMetadata' },

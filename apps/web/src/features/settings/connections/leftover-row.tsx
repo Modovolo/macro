@@ -60,8 +60,6 @@ export function LeftoverRow(props: { leftover: Leftover }) {
     removal.mutate(
       { key: props.leftover.key },
       {
-        onSuccess: () =>
-          toast.success(connected ? 'Disconnected from Macro' : 'Removed'),
         onError: () =>
           toast.failure(
             connected ? 'Failed to disconnect' : 'Failed to remove'
@@ -201,6 +199,15 @@ export function LeftoverRow(props: { leftover: Leftover }) {
       ))
       .with('connected', () => (
         <ConnectionRowActions
+          primary={
+            props.leftover.kind === 'app' && props.leftover.needsMoreAccess ? (
+              <ConnectAction
+                label="Grant access"
+                onClick={startConnect}
+                disabled={busy()}
+              />
+            ) : undefined
+          }
           items={[
             {
               label: 'Disable',
@@ -245,6 +252,11 @@ export function LeftoverRow(props: { leftover: Leftover }) {
         props.leftover.kind === 'server'
           ? 'Sign in required'
           : 'Reconnect required'
+      )
+      .with('connected', () =>
+        props.leftover.kind === 'app' && props.leftover.needsMoreAccess
+          ? 'More access needed'
+          : undefined
       )
       .otherwise(() => undefined);
 
