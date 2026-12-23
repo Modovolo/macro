@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Create or complete the Secret `macro-private`: random keys plus the Google OAuth client.
 
-Keeps every value already there, so it is safe to re-run. `--google` asks for the
+Keeps existing nonempty values except known public defaults, so it is safe to
+re-run. `--google` asks for the
 Google client again. `--ai` asks for model provider keys (blank keeps the current
 one) and restarts the services so they pick them up. Values go to kubectl on
 stdin and are never printed. FusionAuth copies most of them into its database on
@@ -41,7 +42,9 @@ found = run("kubectl", "-n", NS, "get", "secret", NAME, "--ignore-not-found", "-
 data = {k: base64.b64decode(v).decode() for k, v in json.loads(found)["data"].items()} if found else {}
 
 for group in render.PRIVATE_GROUPS:
-    value = next((data[k] for k in group if k in data), None) or secrets.token_hex(32)
+    value = next((data[k] for k in group if data.get(k, "").strip()), None)
+    if value is None or any(value.strip() == render.PUBLIC_PRIVATE_DEFAULTS.get(k) for k in group):
+        value = secrets.token_hex(32)
     data.update(dict.fromkeys(group, value))
 
 # Not in render.py's groups, where a change rebuilds every image. Services read this

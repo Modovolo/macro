@@ -16,6 +16,7 @@ SVC = [
     ("connection-gateway", RUST, ["/app/out/connection_gateway_service"], [8080], "/health"),
     ("contacts-service", RUST, ["/app/out/contacts_service"], [8080], "/health"),
     ("document-storage-service", RUST, ["/app/out/document_storage_service"], [8080], "/health"),
+    ("event-stream-service", RUST, ["/app/out/event_stream_service"], [8080], "/health"),
     ("document-upload-finalizer", RUST, ["/app/out/document_upload_finalizer_local_worker"], [], None),
     ("email-service", RUST, ["/app/out/email_service"], [8080], "/health"),
     ("email-pubsub-workers", RUST, ["/app/out/pubsub_workers"], [], None),
@@ -37,7 +38,8 @@ SVC = [
     ("model-emulator", RUST, ["/app/out/model_emulator", "--listen", "0.0.0.0:8080"], [8080], "tcp"),
     ("capsolver-emulator", RUST, ["/app/out/capsolver_emulator", "--listen", "0.0.0.0:8080"], [8080], "tcp"),
     ("agent-mailbox-fake-vendor", RUST, ["/app/out/agent_mailbox_fake_vendor", "--listen", "0.0.0.0:8080",
-        "--admin-key", "dse_fake_not_live"], [8080], "tcp"),
+        "--admin-key", "dse_fake_not_live", "--webhook-url",
+        "http://email-service:8080/email/agent-mailbox/webhooks/deadsimple"], [8080], "tcp"),
     # JS/worker services (upstream Dockerfiles).
     ("sync-service", "macro-sync", None, [8787], "/health"),
     ("websocket-service", "macro-websocket", None, [6969], "tcp"),
@@ -91,9 +93,16 @@ def deployment(name, image, command, ports, health):
         out.append("          command: [" + ", ".join(q(c) for c in command) + "]")
     out.append("          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]")
     env = EXTRA_ENV.get(name)
-    if env:
+    required_secrets = {
+        "agent-harness-service": {"TEAMMATES_OPERATOR_KEY": "TEAMMATES_OPERATOR_KEY"},
+        "email-service": {"DEADSIMPLE_WEBHOOK_SECRET": "DEADSIMPLE_WEBHOOK_SECRET"},
+        "agent-mailbox-fake-vendor": {"FAKE_VENDOR_WEBHOOK_SECRET": "DEADSIMPLE_WEBHOOK_SECRET"},
+    }.get(name, {})
+    if env or required_secrets:
         out.append("          env:")
-        out += [f"            - {{name: {k}, value: {q(v)}}}" for k, v in env.items()]
+        out += [f"            - {{name: {k}, value: {q(v)}}}" for k, v in (env or {}).items()]
+        out += [f"            - name: {k}\n              valueFrom: {{secretKeyRef: {{name: macro-private, key: {v}}}}}"
+                for k, v in required_secrets.items()]
     if ports:
         out.append("          ports: [" + ", ".join(f"{{containerPort: {p}}}" for p in ports) + "]")
     if health:

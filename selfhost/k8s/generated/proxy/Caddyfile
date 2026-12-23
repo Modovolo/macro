@@ -72,6 +72,12 @@
     handle_path /agent-harness/* {
         reverse_proxy agent_harness_service:8080
     }
+    handle /dss/events/* {
+        reverse_proxy event_stream_service:8080
+    }
+    handle /dss/webhook/events/stream {
+        reverse_proxy event_stream_service:8080
+    }
     @preview path /preview /preview/*
     handle @preview {
         reverse_proxy agent_harness_service:8080
@@ -191,6 +197,12 @@ http://:{$COMPUTER_GATEWAY_PORT} {
     }
     handle_path /agent-harness/* {
         reverse_proxy agent_harness_service:8080
+    }
+    handle /dss/events/* {
+        reverse_proxy event_stream_service:8080
+    }
+    handle /dss/webhook/events/stream {
+        reverse_proxy event_stream_service:8080
     }
     @preview path /preview /preview/*
     handle @preview {

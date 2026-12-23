@@ -1,4 +1,5 @@
 .git
+**/.git
 .jj
 .agents
 .cursor
@@ -18,5 +19,8 @@
 .env
 **/.env
 **/.env.*
+**/*.env
+**/*.env.*
 **/.dev.vars*
+**/gha-creds-*.json
 /selfhost

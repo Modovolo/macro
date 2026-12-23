@@ -128,6 +128,37 @@ spec:
             requests: {cpu: 50m, memory: 576Mi}
             limits: {memory: 1Gi}
 ---
+apiVersion: v1
+kind: Service
+metadata: {name: event-stream-service}
+spec:
+  selector: {app: event-stream-service}
+  ports:
+    - {name: p8080, port: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: event-stream-service}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: event-stream-service}}
+  template:
+    metadata: {labels: {app: event-stream-service}}
+    spec:
+      containers:
+        - name: event-stream-service
+          image: macro-services
+          command: ["/app/out/event_stream_service"]
+          envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 512Mi}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: document-upload-finalizer}
@@ -168,6 +199,9 @@ spec:
           image: macro-services
           command: ["/app/out/email_service"]
           envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
+          env:
+            - name: DEADSIMPLE_WEBHOOK_SECRET
+              valueFrom: {secretKeyRef: {name: macro-private, key: DEADSIMPLE_WEBHOOK_SECRET}}
           ports: [{containerPort: 8080}]
           readinessProbe:
             httpGet: {path: /health, port: 8080}
@@ -313,6 +347,9 @@ spec:
           image: macro-services
           command: ["/app/out/agent_harness_service"]
           envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
+          env:
+            - name: TEAMMATES_OPERATOR_KEY
+              valueFrom: {secretKeyRef: {name: macro-private, key: TEAMMATES_OPERATOR_KEY}}
           ports: [{containerPort: 8080}, {containerPort: 8102}, {containerPort: 8111}]
           readinessProbe:
             tcpSocket: {port: 8080}
@@ -602,8 +639,11 @@ spec:
       containers:
         - name: agent-mailbox-fake-vendor
           image: macro-services
-          command: ["/app/out/agent_mailbox_fake_vendor", "--listen", "0.0.0.0:8080", "--admin-key", "dse_fake_not_live"]
+          command: ["/app/out/agent_mailbox_fake_vendor", "--listen", "0.0.0.0:8080", "--admin-key", "dse_fake_not_live", "--webhook-url", "http://email-service:8080/email/agent-mailbox/webhooks/deadsimple"]
           envFrom: [{secretRef: {name: macro-env}}, {secretRef: {name: macro-private}}]
+          env:
+            - name: FAKE_VENDOR_WEBHOOK_SECRET
+              valueFrom: {secretKeyRef: {name: macro-private, key: DEADSIMPLE_WEBHOOK_SECRET}}
           ports: [{containerPort: 8080}]
           readinessProbe:
             tcpSocket: {port: 8080}

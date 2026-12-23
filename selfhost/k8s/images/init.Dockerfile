@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # One-shot / sidecar tooling for bring-up, reusing upstream's own code:
-#   - sqlx-cli + crates/macro_db_client/migrations   (db::migrate)
+#   - sqlx-cli + crates/macro_db/macro_db_client/migrations (db::migrate)
 #   - bun + infra/stacks/opensearch/helpers           (opensearch::provision_indices)
 #   - xtask_local `localstack-provision`              (S3/SQS/DynamoDB/KMS)
 # Build from the macro repo root:
@@ -27,7 +27,7 @@ COPY --from=builder /usr/local/cargo/bin/sqlx /usr/local/bin/sqlx
 COPY --from=builder /usr/local/bin/xtask_local /usr/local/bin/xtask_local
 ENV MACRO_REPO_ROOT=/repo
 WORKDIR /repo
-COPY crates/macro_db_client/migrations crates/macro_db_client/migrations
+COPY crates/macro_db/macro_db_client/migrations crates/macro_db/macro_db_client/migrations
 COPY infra/stacks/opensearch/helpers infra/stacks/opensearch/helpers
 RUN cd infra/stacks/opensearch/helpers && bun install --frozen-lockfile
 COPY --from=k8s generated/portmap.json infra/local/generated/macro/portmap.json

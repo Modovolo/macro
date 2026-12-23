@@ -17,7 +17,7 @@ wait_for() { # name cmd...
 wait_for postgres pg_isready -d "$DATABASE_URL"
 log "creating database + running migrations"
 sqlx database create
-(cd /repo/crates/macro_db_client && sqlx migrate run)
+(cd /repo/crates/macro_db/macro_db_client && sqlx migrate run)
 
 wait_for opensearch curl -fsS "$OPENSEARCH_URL/"
 log "creating search indices"

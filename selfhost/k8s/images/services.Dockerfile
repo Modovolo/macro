@@ -17,7 +17,7 @@ ENV RUSTUP_TOOLCHAIN=1.94.0 SQLX_OFFLINE=true CARGO_PROFILE_DEV_DEBUG=0
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile && cd packages/sdk && bun install --frozen-lockfile
-ARG BINS="authentication_service connection_gateway_service contacts_service document_storage_service document_upload_finalizer_local_worker email_service pubsub_workers seed_cli gmail_emulator outlook_emulator model_emulator capsolver_emulator agent_mailbox_fake_vendor calendar_service notification_service static_file_service unfurl_service image_proxy_service search_processing_service agent_harness_service whatsapp_session_service"
+ARG BINS="authentication_service connection_gateway_service contacts_service document_storage_service event_stream_service document_upload_finalizer_local_worker email_service pubsub_workers seed_cli gmail_emulator outlook_emulator model_emulator capsolver_emulator agent_mailbox_fake_vendor calendar_service notification_service static_file_service unfurl_service image_proxy_service search_processing_service agent_harness_service whatsapp_session_service"
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=shared \
     --mount=type=cache,target=/usr/local/cargo/git/db,sharing=shared \
     --mount=type=cache,target=/app/target,id=macro-k8s-target,sharing=locked \

@@ -89,6 +89,12 @@
     handle_path /agent-harness/* {
         reverse_proxy agent-harness-service:8080
     }
+    handle /dss/events/* {
+        reverse_proxy event-stream-service:8080
+    }
+    handle /dss/webhook/events/stream {
+        reverse_proxy event-stream-service:8080
+    }
     @preview path /preview /preview/*
     handle @preview {
         reverse_proxy agent-harness-service:8080

@@ -4,11 +4,11 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use github::domain::{
+use github_core::{
     models::{GithubAccessToken, GithubError},
     ports::GithubLinkService,
 };
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
+use macro_authorization_inbound::{AccountHolderOrInternal, MacroAuthorizationExtractor};
 use serde::Deserialize;
 
 use crate::{

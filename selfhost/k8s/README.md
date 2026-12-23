@@ -182,7 +182,62 @@ The fake bins only satisfy an existence check. The dry run prints commands
 instead of running them. Don't copy the `*.pem` files (they are
 gitignored and unused). Commit; CI rebuilds and redeploys. Regenerating is
 manual: when upstream adds or renames an env var, services fail on start-up
-until it is done.
+until it is done. Review the diff before copying: only use the no-Doppler
+local defaults, never copy per-service RPC credentials, private PEMs, or an
+operator's real env. Run `python3 selfhost/k8s/render.py` and
+`python3 selfhost/k8s/gen_services.py`, then `kubectl kustomize --load-restrictor
+LoadRestrictionsNone selfhost/k8s/overlays/lke` (keep the output private).
+
+### Upgrade from before the 2026-12-18 merge
+
+Before deploying:
+
+1. Run `ci/make_secrets.py` again. It adds random `TEAMMATES_OPERATOR_KEY`
+   and `DEADSIMPLE_WEBHOOK_SECRET` to `macro-private` without rotating existing
+   credentials. The fake mailbox vendor and email service share the latter.
+   `deploy.sh` refuses missing or empty required private keys and the two new
+   known public defaults before
+   applying anything. Do not use the upstream local operator/webhook defaults.
+2. Run `ci/setup_storage.py` again to create and map `local-teammate-runtime`
+   (the key must have access to the new bucket). The bucket stays empty while
+   teammate computers are unsupported. Team-join notification delivery stays off.
+3. Build the updated `services`, `proxy` and `init` images along with the other
+   images for the release tag. The new event-stream service serves
+   `/dss/events/*` and `/dss/webhook/events/stream` through Caddy, preserving
+   the existing gateway authentication policies. The latter remains the macrod
+   bearer-token route. No new public Service or login exemption is needed.
+4. After rollout, verify both LocalStack provision sidecars are ready. The
+   upstream init binary now creates the browser-proxy and IMAP encryption
+   aliases and the asymmetric P-256 Passwords JWT signing alias. LocalStack
+   still loses its keys on restart; existing encrypted IMAP/browser credentials
+   may need to be entered again. Do not use these for durable secrets.
+
+Passwords now signs through KMS instead of the old local RSA PEM. The k8s
+stack does not run upstream's Docker-specific vault bootstrap automatically.
+Before using Passwords, an administrator must update OpenBao's trust for all
+existing teams and the scoped provisioner, preserving the existing volumes:
+
+- Copy `passwords-jwt.public.pem` from the `provision` container of
+  `deployment/localstack` (Service `localstack-core`, under
+  `/repo/infra/local/generated/macro/`); verify it is
+  P-256 with `openssl pkey -pubin -in <pem> -text -noout`.
+- In a private temporary directory (mode 0700, files mode 0600), copy
+  `/openbao/file/bootstrap.json` from the OpenBao pod and port-forward the
+  OpenBao Service to localhost:8200. Obtain existing team IDs from Postgres
+  (`SELECT id FROM team ORDER BY id`).
+- Run upstream `infra/local/openbao/bootstrap.py` with `--address
+  http://127.0.0.1:8200 --init-file <private-bootstrap-json> --team-id <uuid>`
+  (repeat for each team), `--jwt-public-key <pem> --jwt-alg ES256 --jwt-issuer
+  macro-local-passwords --provisioner-public-key <pem> --provisioner-alg ES256
+  --provisioner-issuer macro-local-passwords`. Repeat after LocalStack key
+  loss; remove temporary bootstrap credentials when done. See
+  [upstream vault instructions](../../infra/local/openbao/README.md).
+  Until bootstrapped, vault logins fail closed; never restore the old RSA key.
+
+FusionAuth kickstart is first-start only; the regenerated webhook timeout
+changes do not update a retained FusionAuth database. If needed, update the
+create/delete user webhook timeouts in FusionAuth administration to 5s connect,
+15s create read and 30s delete read. Keep Google-only sign-in and the login gate.
 
 ## Not working (by design, for a demo)
 

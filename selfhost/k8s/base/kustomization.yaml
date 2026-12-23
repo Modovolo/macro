@@ -27,8 +27,8 @@ configMapGenerator:
     files: [topics.json=../../../.github/kafka-cluster-topics.json]
   - name: emulator-files
     files:
-      - gmail-seed.yaml=../../../crates/gmail_emulator/seed.example.yaml
-      - outlook-seed.yaml=../../../crates/outlook_emulator/seed.example.yaml
+      - gmail-seed.yaml=../../../crates/testing/gmail_emulator/seed.example.yaml
+      - outlook-seed.yaml=../../../crates/testing/outlook_emulator/seed.example.yaml
       - ca.pem=../../../infra/local/certs/ca.pem
 patches:
   # Kubernetes injects <SERVICE>_PORT=tcp://... for every Service; apps read those
