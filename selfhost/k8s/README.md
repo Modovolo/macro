@@ -195,6 +195,18 @@ until it is done.
 - Real email and payments: stubbed.
 
 
+## Fleet and Project Dex
+
+`FLEET_MCP_URL` (in `render.py`) is the fleet the Fleet page shows. Each person
+connects it under Settings → Integrations; Macro holds no fleet credential of
+its own.
+
+The proxy serves the private project index at `/project-dex-data/` from
+`portal-web` in the `portal` namespace (`/dex/*.json` and pictures), behind the
+same login as the app. It drops cookies and tokens on the way and refuses
+requests with an `Origin` header. Its content is private: never commit it here.
+If that service is missing, only the Project Dex page fails.
+
 ## Discord exports
 
 Before the first deploy of this feature, a cluster administrator must run

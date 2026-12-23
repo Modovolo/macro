@@ -19,6 +19,7 @@ import PhoneCallFillIcon from '@icon/system/fill/phone-call-fill.svg';
 import PlugFillIcon from '@icon/system/fill/plug-fill.svg';
 import AgentFillIcon from '@icon/system/fill/sparkle-fill.svg';
 import BellIcon from '@icon/system/regular/bell.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarBlankIcon from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheckIcon from '@icon/system/regular/calendar-check.svg';
@@ -32,9 +33,13 @@ import ListChecksIcon from '@icon/system/regular/list-checks.svg';
 import PasswordIcon from '@icon/system/regular/lock.svg';
 import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PrinterIcon from '@icon/system/regular/printer.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
+import NetworkIcon from '@icon/system/regular/share-network.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
+import BookOpenFillIcon from '@phosphor-fill/book-open-fill.svg';
+import PrinterFillIcon from '@phosphor-fill/printer-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
 import PipelinesFillIcon from '@phosphor-fill/tree-structure-fill.svg';
 import type { NavIcon } from './nav-glyph';
@@ -219,6 +224,39 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: ChatsCircleFillIcon,
     hotkey: 'j',
     hotkeyToken: TOKENS.sidebar.goTo.discordArchive,
+  },
+  {
+    id: 'fleet',
+    get label() {
+      return t('fleet.title');
+    },
+    href: '/fleet',
+    icon: PrinterIcon,
+    iconActive: PrinterFillIcon,
+    hotkey: 'm',
+    hotkeyToken: TOKENS.sidebar.goTo.fleet,
+  },
+  {
+    id: 'project-dex',
+    get label() {
+      return t('projectDex.title');
+    },
+    href: '/project-dex',
+    icon: BookOpenIcon,
+    iconActive: BookOpenFillIcon,
+    hotkey: 'k',
+    hotkeyToken: TOKENS.sidebar.goTo.projectDex,
+  },
+  {
+    id: 'network',
+    get label() {
+      return t('network.title');
+    },
+    href: '/network',
+    icon: NetworkIcon,
+    iconActive: NetworkIcon,
+    hotkey: 'w',
+    hotkeyToken: TOKENS.sidebar.goTo.network,
   },
   {
     id: 'pipelines',

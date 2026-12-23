@@ -25,14 +25,17 @@ import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
 import entityIcons from './en/entity-icons';
+import fleet from './en/fleet';
 import githubConnect from './en/github-connect';
 import importJobs from './en/import-jobs';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import nav from './en/nav';
+import network from './en/network';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
+import projectDex from './en/project-dex';
 import promptBlock from './en/prompt-block';
 import routineDrafts from './en/routine-drafts';
 import routineFilters from './en/routine-filters';
@@ -93,14 +96,17 @@ export default {
   emailViews,
   entityActions,
   entityIcons,
+  fleet,
   importJobs,
   suggestions,
   markdownEditor,
   messageActions,
   mobile,
   nav,
+  network,
   notificationsInbox,
   passwords,
+  projectDex,
   promptBlock,
   routineDrafts,
   routineFilters,

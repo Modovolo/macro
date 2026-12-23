@@ -285,6 +285,11 @@ successfully rather than hashing the empty JavaScript placeholder.
 | `/app/agents/chat/<uuid>` | Legacy AI chat opened in the Agents workspace (`/app/agent-chats/<uuid>` remains a compatibility alias) |
 | `/app/calls` | Calls list |
 | `/app/discord-archive` | Discord Archive: JSON import, saved documents and agent analysis. Main sidebar on desktop, More on phones; also linked from Customers → Discord. |
+| `/app/fleet` | Fleet: 3D printers and print jobs ([fleet.md](fleet.md)) |
+| `/app/fleet/<job-id>` | One print job: steps, plan, result, and send/start/cancel |
+| `/app/project-dex` | Project Dex: opens the first indexed project ([fleet.md](fleet.md#project-dex-appproject-dex)) |
+| `/app/project-dex/<project>/<entry>` | One project, or one of its entries |
+| `/app/network` | Network: read-only agent status, device inventory, and connections. Main sidebar on desktop, More on phones. Refresh reads `GET /network/status` from the agent harness service; the view also polls every 15 seconds. Pick a device under Topology to see its connections. Any failed refresh or account change removes the previous report; only allowlisted users get data. |
 | `/app/companies` | Customers (CRM; needs a team). The selected list is `sN.crm.tab` |
 | `/app/companies/<company-or-contact>/<uuid>` | Customers with a company or contact opened inline, keeping its list's `sN.crm.tab`; a record tab other than Overview adds `/<team-emails-files-tasks-calls-or-databases>`. On desktop, `/app/company/<uuid>` and `/app/contact/<uuid>` redirect here, a `comment_id` moving to `sN.crm-record.commentId`; touch devices keep those standalone pages |
 | `/app/companies/pipeline/<uuid>` | Customers on a pipeline; `/<company-or-contact>/<uuid>` after it opens a record from the pipeline. `/app/pipeline/<uuid>` redirects here |

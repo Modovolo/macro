@@ -993,6 +993,18 @@ pub async fn build(
             .collect(),
     ))
     .with_removed_hook(integration_analytics.hook(IntegrationChange::Disconnected));
+    let fleet_state = print_fleet::inbound::axum_router::FleetRouterState::new(
+        print_fleet::outbound::mcp::McpPrintFleet::new(
+            composed.connectors.clone(),
+            config.fleet_server()?,
+        ),
+        authorization_state.clone(),
+    );
+    let network_state = api::network::NetworkService::new(
+        config.network_tool_url.value(),
+        config.network_tool_token.value(),
+        config.network_tool_allowed_users.value(),
+    )?;
     let callbacks_state =
         connectors::inbound::callbacks::CallbacksState::new(composed.sign_ins.clone())
             .with_connected_hook(integration_analytics.hook(IntegrationChange::Connected));
@@ -1048,6 +1060,8 @@ pub async fn build(
             },
         },
         connectors_state,
+        fleet_state,
+        network_state,
         callbacks_state,
         connectors: composed.connectors.clone(),
         granola_sync,

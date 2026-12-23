@@ -19,6 +19,7 @@ import PhoneCallFillIcon from '@icon/system/fill/phone-call-fill.svg';
 import PlugFillIcon from '@icon/system/fill/plug-fill.svg';
 import AgentFillIcon from '@icon/system/fill/sparkle-fill.svg';
 import BellIcon from '@icon/system/regular/bell.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarBlankIcon from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheckIcon from '@icon/system/regular/calendar-check.svg';
@@ -27,6 +28,10 @@ import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PrinterIcon from '@icon/system/regular/printer.svg';
+import NetworkIcon from '@icon/system/regular/share-network.svg';
+import BookOpenFillIcon from '@phosphor-fill/book-open-fill.svg';
+import PrinterFillIcon from '@phosphor-fill/printer-fill.svg';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { crmAccessAllowed } from '@service-storage/crm-access-authority';
 import { createMemo } from 'solid-js';
@@ -133,6 +138,30 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     },
     icon: ChatsCircleIcon,
     iconActive: ChatsCircleFillIcon,
+  },
+  {
+    id: 'fleet',
+    get label() {
+      return t('fleet.title');
+    },
+    icon: PrinterIcon,
+    iconActive: PrinterFillIcon,
+  },
+  {
+    id: 'project-dex',
+    get label() {
+      return t('projectDex.title');
+    },
+    icon: BookOpenIcon,
+    iconActive: BookOpenFillIcon,
+  },
+  {
+    id: 'network',
+    get label() {
+      return t('network.title');
+    },
+    icon: NetworkIcon,
+    iconActive: NetworkIcon,
   },
   {
     id: 'reviews',

@@ -135,6 +135,18 @@ export const DiscordArchiveRouteView = lazyNamed(
   () => import('@app/features/discord-archive/discord-archive'),
   'DiscordArchiveRouteView'
 );
+export const FleetRouteView = lazyNamed(
+  () => import('@app/features/fleet/fleet'),
+  'FleetRouteView'
+);
+export const ProjectDexRouteView = lazyNamed(
+  () => import('@app/features/project-dex/project-dex'),
+  'ProjectDexRouteView'
+);
+export const NetworkRouteView = lazyNamed(
+  () => import('@app/features/network/network'),
+  'NetworkRouteView'
+);
 export const PipelinesRouteView = lazyNamed(
   () => import('@app/features/pipelines/pipelines-view'),
   'PipelinesRouteView'

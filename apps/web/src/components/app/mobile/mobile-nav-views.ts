@@ -21,6 +21,9 @@ export const MOBILE_NAV_VIEW_IDS = [
   'calls',
   'companies',
   'discord-archive',
+  'fleet',
+  'project-dex',
+  'network',
   'settings',
 ] as const;
 

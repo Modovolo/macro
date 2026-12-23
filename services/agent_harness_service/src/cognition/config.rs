@@ -71,6 +71,16 @@ maybe_env_vars!(
     /// Macro's customer key for the Macro Connect API. When unset, Connect
     /// is off and every connection goes through Pipedream.
     pub struct ConnectCustomerKey;
+    /// Address of the 3D-printer fleet's MCP server, which the `/fleet`
+    /// routes reach through each person's own connection to it. When unset,
+    /// they answer that no fleet is configured.
+    pub struct FleetMcpUrl;
+    /// Base URL of the central network status service.
+    pub struct NetworkToolUrl;
+    /// Service bearer credential for network status.
+    pub struct NetworkToolToken;
+    /// Comma-separated Macro user IDs permitted to read network status.
+    pub struct NetworkToolAllowedUsers;
 );
 
 /// The configuration parameters for the application.
@@ -161,6 +171,11 @@ pub struct Config {
     /// Customer key for Macro Connect, which serves the apps it has in its
     /// catalog to users in the Connect rollout.
     pub connect_customer_key: ConnectCustomerKey,
+    /// Address of the 3D-printer fleet's MCP server.
+    pub fleet_mcp_url: FleetMcpUrl,
+    pub network_tool_url: NetworkToolUrl,
+    pub network_tool_token: NetworkToolToken,
+    pub network_tool_allowed_users: NetworkToolAllowedUsers,
     /// The internal api key
     pub internal_api_key: InternalApiKey,
     /// AI editing worker URL
@@ -243,6 +258,16 @@ impl Config {
                 self.posthog_host.value(),
             ),
         })
+    }
+
+    /// The fleet's MCP server, when this deployment names one.
+    pub fn fleet_server(&self) -> anyhow::Result<Option<connectors::ServerUrl>> {
+        self.fleet_mcp_url
+            .value()
+            .filter(|url| !url.trim().is_empty())
+            .map(connectors::ServerUrl::parse)
+            .transpose()
+            .context("FLEET_MCP_URL must be an http(s) URL")
     }
 
     /// Browser origins allowed to embed Pipedream's hosted Connect UI:
@@ -352,6 +377,10 @@ impl Config {
             posthog_api_key: PosthogApiKey::Unset,
             posthog_host: PosthogHost::Unset,
             connect_customer_key: ConnectCustomerKey::Unset,
+            fleet_mcp_url: FleetMcpUrl::Unset,
+            network_tool_url: NetworkToolUrl::Unset,
+            network_tool_token: NetworkToolToken::Unset,
+            network_tool_allowed_users: NetworkToolAllowedUsers::Unset,
             internal_api_key: InternalApiKey::Comptime(""),
             ai_editing_worker_url: AiEditingWorkerUrl::unwrap_new().to_string(),
             document_permission_jwt: DocumentPermissionJwt::Comptime("DOCUMENT_PERMISSION_JWT"),

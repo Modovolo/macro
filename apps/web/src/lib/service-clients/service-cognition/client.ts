@@ -6,7 +6,7 @@ import {
 } from '@core/util/fetchWithToken';
 import { platformFetch } from '@core/util/platformFetch';
 import type { ObjectLike, ResultError } from '@core/util/result';
-import type { SafeFetchInit } from '@core/util/safeFetch';
+import { type SafeFetchInit, statusError } from '@core/util/safeFetch';
 import type { DocumentTextPart } from '@service-cognition/generated/schemas/documentTextPart';
 import { err, ok, type Result } from 'neverthrow';
 import type OpenAI from 'openai';
@@ -20,11 +20,14 @@ import type { Connector } from './generated/schemas/connector';
 import type { ConnectStep } from './generated/schemas/connectStep';
 import type { DatabaseQueryAnswer } from './generated/schemas/databaseQueryAnswer';
 import type { DatabaseQueryRequest } from './generated/schemas/databaseQueryRequest';
+import type { FleetOverview } from './generated/schemas/fleetOverview';
 import type { GetBatchPreviewRequest } from './generated/schemas/getBatchPreviewRequest';
 import type { GetBatchPreviewResponse } from './generated/schemas/getBatchPreviewResponse';
 import type { GetChatPermissionsResponse } from './generated/schemas/getChatPermissionsResponse';
 import type { GetChatResponse } from './generated/schemas/getChatResponse';
 import type { GetChatsForAttachmentResponse } from './generated/schemas/getChatsForAttachmentResponse';
+import type { PrintJob } from './generated/schemas/printJob';
+import type { SendFleetJobRequest } from './generated/schemas/sendFleetJobRequest';
 import type { StopChatStreamRequest } from './generated/schemas/stopChatStreamRequest';
 import type { StopChatStreamResponse } from './generated/schemas/stopChatStreamResponse';
 import type { StructuredCompletionRequest } from './generated/schemas/structuredCompletionRequest';
@@ -52,9 +55,64 @@ function dcsFetch<T extends ObjectLike = never>(
   return fetchWithToken<T>(`${dcsHost}${url}`, init);
 }
 
+/** A refusal (409) carries the fleet's own reason, which the person sees. */
+async function fleetErrorResponse(response: Response) {
+  const error = statusError(response.status);
+  if (response.status !== 409) return error;
+  const body: unknown = await response.json().catch(() => undefined);
+  const reason =
+    typeof body === 'object' &&
+    body !== null &&
+    'message' in body &&
+    typeof body.message === 'string'
+      ? body.message
+      : error.message;
+
+  return { ...error, message: reason };
+}
+
+function fleetFetch<T extends ObjectLike>(path: string, init: SafeFetchInit) {
+  return fetchWithToken<T>(`${dcsHost}/fleet${path}`, {
+    ...init,
+    errorResponseHandler: fleetErrorResponse,
+  });
+}
+
 type IdMappingResponse = { target_id: string | null };
 
+export type NetworkStatus = {
+  agents: {
+    id: string;
+    last_seen_at: string | null;
+    online: boolean;
+    device_count: number;
+    edge_count: number;
+  }[];
+  devices: {
+    agent_id: string;
+    id: string;
+    label: string | null;
+    ip: string | null;
+    device_type: string | null;
+    mac: string | null;
+  }[];
+  edges: {
+    agent_id: string;
+    source: string;
+    target: string;
+    label: string | null;
+  }[];
+};
+
 export const cognitionApiServiceClient = {
+  /** Read the latest network inventory reported by agents. */
+  async getNetworkStatus(signal?: AbortSignal) {
+    return await dcsFetch<NetworkStatus>('/network/status', {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    });
+  },
   /** Creates a mapping from source_id to target_id */
   async createIdMapping(args: { source_id: string; target_id: string }) {
     const { source_id, target_id } = args;
@@ -137,6 +195,39 @@ export const cognitionApiServiceClient = {
         body: JSON.stringify(args),
       })
     ).map((result) => result);
+  },
+
+  /** The person's printers and print jobs, or how they stand with the fleet. */
+  async getFleet(signal?: AbortSignal) {
+    return await fleetFetch<FleetOverview>('', { method: 'GET', signal });
+  },
+
+  /** One print job with its plan, slice, printer and log. */
+  async getFleetJob(jobId: string, signal?: AbortSignal) {
+    const path = `/jobs/${encodeURIComponent(jobId)}`;
+    return await fleetFetch<PrintJob>(path, { method: 'GET', signal });
+  },
+
+  /** Upload a sliced job to a printer. Nothing moves. */
+  async sendFleetJob(args: { jobId: string; printerId: string }) {
+    const path = `/jobs/${encodeURIComponent(args.jobId)}/send`;
+    const body: SendFleetJobRequest = { printer_id: args.printerId };
+    return await fleetFetch<PrintJob>(path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  /** Start the print on the printer that holds the job. */
+  async startFleetJob(args: { jobId: string }) {
+    const path = `/jobs/${encodeURIComponent(args.jobId)}/start`;
+    return await fleetFetch<PrintJob>(path, { method: 'POST' });
+  },
+
+  /** Stop a job that has not started printing. */
+  async cancelFleetJob(args: { jobId: string }) {
+    const path = `/jobs/${encodeURIComponent(args.jobId)}/cancel`;
+    return await fleetFetch<PrintJob>(path, { method: 'POST' });
   },
 
   /** Every app and server the user holds, with where they stand. */

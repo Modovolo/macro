@@ -1,7 +1,7 @@
 use crate::cognition::api::{
     attachments::get_chats_for_attachment,
     chats::{chat_history, chat_history_batch_messages},
-    citations, confirmed_actions, database_query, decisions, health,
+    citations, confirmed_actions, database_query, decisions, health, network,
     preview::get_batch_preview,
     stream::chat_message::{
         self, ChatMessageError, HttpSendChatMessageRequest, SendChatMessageResponse,
@@ -31,6 +31,7 @@ use memory::inbound::axum_router::{
     self as memory_api, MemoryErrorBody, MemoryResponse, UpdateExplicitMemoryRequest,
 };
 use onboarding::inbound::axum_router::{self as onboarding_api, CompleteOnboardingRequest};
+use print_fleet::inbound::axum_router::{self as fleet_api};
 
 use crate::cognition::api::preview::get_batch_preview::{
     GetBatchPreviewRequest, GetBatchPreviewResponse,
@@ -133,6 +134,12 @@ use utoipa::OpenApi;
             connectors_api::complete_connect,
             connectors_api::update_connector,
             connectors_api::remove_connector,
+            network::get_status,
+            fleet_api::get_fleet,
+            fleet_api::get_fleet_job,
+            fleet_api::send_fleet_job,
+            fleet_api::start_fleet_job,
+            fleet_api::cancel_fleet_job,
             connectors_callbacks::oauth_callback,
             connectors_callbacks::client_metadata
         ),

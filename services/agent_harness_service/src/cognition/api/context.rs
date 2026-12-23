@@ -102,6 +102,12 @@ pub type DcsConnectorsRouterState = connectors::inbound::axum_router::Connectors
     DcsAuthorizationService,
 >;
 
+/// The `/fleet` routes' state over the process's connectors.
+pub type DcsFleetRouterState = print_fleet::inbound::axum_router::FleetRouterState<
+    print_fleet::outbound::mcp::McpPrintFleet<connectors::Connectors>,
+    DcsAuthorizationService,
+>;
+
 /// The public callback routes' state over the process's server sign-ins.
 pub type DcsCallbacksState =
     connectors::inbound::callbacks::CallbacksState<connectors::composition::ServerSignIns>;
@@ -172,6 +178,8 @@ pub struct ApiContext {
     /// Per-user limit on `/web/search` and `/web/fetch`.
     pub web_rate_limiter: WebRateLimiter,
     pub connectors_state: DcsConnectorsRouterState,
+    pub fleet_state: DcsFleetRouterState,
+    pub(crate) network_state: super::network::NetworkService,
     pub callbacks_state: DcsCallbacksState,
     /// The process's connections, already decided by the rules: chat loads
     /// a user's MCP tools through them.
