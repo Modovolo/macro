@@ -137,6 +137,10 @@ const FleetRouteView = lazyNamed(
   () => import('@app/features/fleet/fleet'),
   'FleetRouteView'
 );
+const HarnessRouteView = lazyNamed(
+  () => import('@app/features/harness/page'),
+  'HarnessRouteView'
+);
 const OrchestratorRouteView = lazyNamed(
   () => import('@app/features/orchestrator/route'),
   'OrchestratorRouteView'
@@ -388,6 +392,11 @@ registerComponent(
 registerComponent(
   'fleet',
   () => <FleetRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'harness',
+  () => <HarnessRouteView />,
   () => composableLayout(true)
 );
 registerComponent(

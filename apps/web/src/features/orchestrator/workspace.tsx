@@ -660,6 +660,14 @@ export default function Workspace(props: Props) {
         <strong>Orchestrator</strong>
         <button
           type="button"
+          onClick={() =>
+            fireAndForget(navigate('/harness'), 'orchestrator.harness')
+          }
+        >
+          Harness
+        </button>
+        <button
+          type="button"
           class="lm-inbox"
           onClick={() => {
             setDrawer(true);

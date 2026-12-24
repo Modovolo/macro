@@ -3125,3 +3125,9 @@ require an intentional CLI refresh; ordinary memory reads do not invoke a model.
 Opening a row clears its unread state immediately; direct details mark read when
 ready. See [reading items](notifications.md#reading-items) for failure, keyboard,
 mobile, and email inbox checks.
+
+### Harness reports
+
+Open **Orchestrator → Harness** or visit `/harness` with operator access. Choose an application, then use Traces to search its retained steps. Trace IDs identify individual completions. Verify results against the application before marking an outcome. Delivery records alone cannot prove that a request succeeded.
+
+Optimization shows review rounds and current trial evidence. Promotions shows policy changes and rollback controls. Automatic promotion is off by default and unavailable in observe mode. Refresh after a conflicting change. Models lists attempts and latency, with estimated spend only for calls with token counts and configured prices.

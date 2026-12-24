@@ -4,6 +4,7 @@ import { cognitionApiServiceClient as core } from '@service-cognition/client';
 
 // Workspace and plan responses are private. Keep them out of shared query caches.
 export const orchestration = {
+  harness: core.harness,
   workspace: (signal: AbortSignal, revision: number) =>
     core.workspace(signal, revision),
   saveWorkspace: (body: string, signal: AbortSignal) =>

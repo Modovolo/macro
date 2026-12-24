@@ -86,6 +86,7 @@ import {
   FormRespondRoutePage,
   ForYouRouteView,
   GovLoveRouteView,
+  HarnessRouteView,
   HomeEntityDetailRouteView,
   MailRouteView,
   MeetingRouter,
@@ -187,6 +188,7 @@ import {
   forYouRoute,
   githubConnectRoute,
   govLoveSplitRoute,
+  harnessSplitRoute,
   homeCalendarRoute,
   homeChannelRoute,
   homeDocumentRoute,
@@ -566,6 +568,7 @@ export function appRouteElements(): JSX.Element {
         <Route definition={fleetSplitRoute} component={FleetRouteView}>
           <Route definition={fleetJobRoute} />
         </Route>
+        <Route definition={harnessSplitRoute} component={HarnessRouteView} />
         <Route
           definition={orchestratorSplitRoute}
           component={OrchestratorRouteView}

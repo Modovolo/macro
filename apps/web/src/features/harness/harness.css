@@ -1,0 +1,88 @@
+.lm-harness {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 36px);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  & header,
+  & nav,
+  & .lm-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  & header div {
+    margin-right: auto;
+  }
+  & h1 {
+    font-size: 24px;
+    font-weight: 600;
+  }
+  & h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 22px 0 8px;
+  }
+  & nav {
+    margin: 16px 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  }
+  & small {
+    opacity: 0.72;
+  }
+  & p {
+    margin: 10px 0;
+  }
+  & button,
+  & input,
+  & select {
+    padding: 7px 12px;
+    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 7px;
+    max-width: 100%;
+  }
+  & button:enabled {
+    cursor: pointer;
+  }
+  & button:disabled {
+    opacity: 0.5;
+  }
+  & nav button {
+    border: 0;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+  }
+  & button:hover,
+  & article {
+    background: color-mix(in srgb, currentColor 4%, transparent);
+  }
+  & button[aria-pressed="true"] {
+    border-color: currentColor;
+    font-weight: 600;
+  }
+  & article {
+    padding: 14px;
+    border-radius: 9px;
+    margin: 7px 0;
+  }
+  & .lm-metrics {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+  & b {
+    display: block;
+    font-size: 20px;
+  }
+}
+
+.lm-harness .lm-confirm {
+  position: sticky;
+  top: 0;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid currentColor;
+  z-index: 1;
+}
