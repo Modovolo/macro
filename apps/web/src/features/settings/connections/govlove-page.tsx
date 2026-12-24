@@ -11,7 +11,7 @@ import {
   SettingsSection,
 } from '../primitives';
 
-export function GovLovePage(props: { onBack: () => void }) {
+export function GovLovePage(props: { onBack?: () => void }) {
   const configuration = useGovLoveConfigurationQuery();
   return (
     <SettingsPage

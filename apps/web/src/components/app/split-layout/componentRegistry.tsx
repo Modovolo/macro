@@ -137,6 +137,10 @@ const FleetRouteView = lazyNamed(
   () => import('@app/features/fleet/fleet'),
   'FleetRouteView'
 );
+const GovLoveRouteView = lazyNamed(
+  () => import('@app/features/settings/connections/govlove-route'),
+  'GovLoveRouteView'
+);
 const ProjectDexRouteView = lazyNamed(
   () => import('@app/features/project-dex/project-dex'),
   'ProjectDexRouteView'
@@ -380,6 +384,11 @@ registerComponent(
 registerComponent(
   'fleet',
   () => <FleetRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'govlove',
+  () => <GovLoveRouteView />,
   () => composableLayout(true)
 );
 registerComponent(

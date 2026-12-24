@@ -888,6 +888,12 @@ export const projectDexProjectRoute = defineRoute({
   params: z.object({ project: z.string().min(1) }),
 });
 
+export const govLoveSplitRoute = defineRoute({
+  id: 'view-govlove',
+  path: 'govlove',
+  claim: () => ({ namespace: 'component', id: 'govlove' }),
+});
+
 /** A browsable index of what each hardware repository contains. */
 export const projectDexSplitRoute = defineRoute({
   id: 'view-project-dex',

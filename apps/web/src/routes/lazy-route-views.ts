@@ -139,6 +139,10 @@ export const FleetRouteView = lazyNamed(
   () => import('@app/features/fleet/fleet'),
   'FleetRouteView'
 );
+export const GovLoveRouteView = lazyNamed(
+  () => import('@app/features/settings/connections/govlove-route'),
+  'GovLoveRouteView'
+);
 export const ProjectDexRouteView = lazyNamed(
   () => import('@app/features/project-dex/project-dex'),
   'ProjectDexRouteView'

@@ -78,7 +78,7 @@ export interface SidebarItem {
   search?: OpenWithSplitOptions['search'];
   icon?: Component<JSX.SvgSVGAttributes<SVGSVGElement>>;
   hotkey?: ValidHotkey | ValidHotkey[];
-  hotkeyToken: HotkeyToken;
+  hotkeyToken?: HotkeyToken;
   standaloneHotkey?: boolean;
 }
 
@@ -230,6 +230,18 @@ const SIDEBAR_LINKS = [
     hotkey: 'k',
     hotkeyToken: TOKENS.sidebar.goTo.projectDex,
   },
+  ...(import.meta.env.VITE_ENABLE_GOVLOVE === 'true'
+    ? [
+        {
+          id: 'govlove',
+          get label() {
+            return t('settingsIntegrations.govloveTitle');
+          },
+          href: '/govlove',
+          icon: BookOpenIcon,
+        },
+      ]
+    : []),
   {
     id: 'pipelines',
     label: 'Pipelines',
@@ -330,7 +342,8 @@ export const GoToHotkeys = () => {
   // This must be reactive because prod feature flags can add links after the
   // initial render (e.g. Home), and Hotkey UI resolves tokens from the registry.
   createEffect(() => {
-    const disposers = links().map((link) => {
+    const disposers = links().flatMap((link) => {
+      if (!link.hotkeyToken) return [];
       const openSidebarView = (e?: KeyboardEvent) => {
         e?.preventDefault();
         goToLeader.leave();
@@ -361,17 +374,19 @@ export const GoToHotkeys = () => {
         return true;
       };
 
-      return registerHotkey({
-        hotkey: link.hotkey,
-        scopeId: link.standaloneHotkey ? 'global' : GO_TO_COMMAND_SCOPE,
-        hotkeyToken: link.hotkeyToken,
-        description: () => t('nav.goTo', { label: link.label }),
-        keyDownHandler: openSidebarView,
-        icon: link.icon,
-        // Views add letters the app doesn't use (a list's g then g).
-        // Re-running this effect when flags load must not eclipse those.
-        registrationType: 'add',
-      });
+      return [
+        registerHotkey({
+          hotkey: link.hotkey,
+          scopeId: link.standaloneHotkey ? 'global' : GO_TO_COMMAND_SCOPE,
+          hotkeyToken: link.hotkeyToken,
+          description: () => t('nav.goTo', { label: link.label }),
+          keyDownHandler: openSidebarView,
+          icon: link.icon,
+          // Views add letters the app doesn't use (a list's g then g).
+          // Re-running this effect when flags load must not eclipse those.
+          registrationType: 'add',
+        }),
+      ];
     });
 
     onCleanup(() => {

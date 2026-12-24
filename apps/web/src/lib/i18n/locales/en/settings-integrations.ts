@@ -7,6 +7,7 @@ export default {
   // The failure toast for connecting a catalog app while that provider is down
   pipedreamConnectFailed:
     'This connector is unavailable while we resolve an issue with a third party connections provider',
+  govloveTitle: 'GovLove',
   govloveDescription:
     'Find solicitations in GovLove and collaborate on briefs in Macro.',
   govloveView: 'View',

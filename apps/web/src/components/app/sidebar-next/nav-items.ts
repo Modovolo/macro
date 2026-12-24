@@ -246,6 +246,19 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     hotkey: 'k',
     hotkeyToken: TOKENS.sidebar.goTo.projectDex,
   },
+  ...(import.meta.env.VITE_ENABLE_GOVLOVE === 'true'
+    ? [
+        {
+          id: 'govlove',
+          get label() {
+            return t('settingsIntegrations.govloveTitle');
+          },
+          href: '/govlove',
+          icon: BookOpenIcon,
+          iconActive: BookOpenFillIcon,
+        },
+      ]
+    : []),
   {
     id: 'pipelines',
     label: 'Pipelines',

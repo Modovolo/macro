@@ -29,6 +29,7 @@ export type MobileDockNavId =
   | 'discord-archive'
   | 'fleet'
   | 'project-dex'
+  | 'govlove'
   | 'passwords'
   | 'settings';
 

@@ -4,12 +4,14 @@
 
 ### Solicitation integration
 
-When enabled in the self-hosted build, **Integrations → GovLove** shows the
+When enabled in the self-hosted build, **GovLove** in the sidebar (or
+**Integrations → GovLove** in settings) shows the
 non-secret deployment mapping and links to the destination project and GovLove.
 A configured mapping does not verify the API key, connectivity, or access to
 briefs. Review project access in Macro; saved searches and Discord alerts remain
 in GovLove. To verify the page, check the missing configuration and fetch error
-states, then open a configured project and return using **Integrations**. The
+states, then open a configured project and return using **Integrations** when
+opened from settings. The sidebar entry may appear in More when space is limited. The
 page does not create briefs or change the mapping.
 
 ### Slack archive import

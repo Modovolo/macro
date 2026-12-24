@@ -155,6 +155,14 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     iconActive: BookOpenFillIcon,
   },
   {
+    id: 'govlove',
+    get label() {
+      return t('settingsIntegrations.govloveTitle');
+    },
+    icon: BookOpenIcon,
+    iconActive: BookOpenFillIcon,
+  },
+  {
     id: 'reviews',
     get label() {
       return t('nav.reviews');
@@ -191,6 +199,11 @@ export function useMobileDockViews() {
     MOBILE_DOCK_VIEWS.filter(
       (view) => view.id !== 'reviews' || reviews().enabled
     )
+      .filter(
+        (view) =>
+          view.id !== 'govlove' ||
+          import.meta.env.VITE_ENABLE_GOVLOVE === 'true'
+      )
       .filter((view) => view.id !== 'companies' || customers())
       .filter((view) => view.id !== 'passwords' || passwordsAvailable())
       .filter((view) => view.id !== 'external' || external().enabled)
