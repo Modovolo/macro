@@ -33,6 +33,27 @@ export function plan(raw: string) {
 }
 export const thread = z.object({
   id: z.uuid(),
+  name: z.string().max(160).optional(),
+  pinned: z.boolean().optional(),
+  project: z.string().max(128).optional(),
+  entry: z.string().max(128).optional(),
+  notes: z.string().max(6000).optional(),
+  runs: z
+    .array(
+      z.object({
+        at: z.number(),
+        ms: z.number(),
+        bytes: z.number(),
+        session: z.string().optional(),
+        tier: z.string().nullish(),
+        route_source: z.string().nullish(),
+        provider: z.string().nullish(),
+        model: z.string().nullish(),
+        prompt_tokens: z.number().nullish(),
+        completion_tokens: z.number().nullish(),
+      })
+    )
+    .optional(),
   messages: z.array(
     z.object({ role: z.enum(['user', 'assistant']), content: z.string() })
   ),
@@ -42,6 +63,20 @@ export const thread = z.object({
       prompt: z.string().max(6000),
       depends: z.array(z.uuid()),
       bot: z.string(),
+      started: z.number().optional(),
+      events: z
+        .array(
+          z.object({
+            at: z.string().nullish(),
+            actor: z.string(),
+            parts: z.string(),
+            stop: z.string().optional(),
+          })
+        )
+        .max(100)
+        .optional(),
+      reviewed: z.number().optional(),
+      result: z.string().max(6000).optional(),
       session: z.uuid().optional(),
       accepted: z.boolean().default(false),
     })

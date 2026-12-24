@@ -1,11 +1,9 @@
 import { useNavigate } from '@app/lib/split-router';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { throwOnErr } from '@core/util/result';
 import { answerAgentSessionToolApproval } from '@queries/agent-session/tool-approvals';
 import { useAgentsQuery } from '@queries/agents/agents';
 import { useConnectors } from '@queries/connectors';
-import { agentHarnessServiceClient as sessions } from '@service-agent-harness/client';
-import { cognitionApiServiceClient as core } from '@service-cognition/client';
+import { orchestration as core } from '@queries/orchestration';
 import {
   createEffect,
   createMemo,
@@ -15,8 +13,9 @@ import {
   onMount,
   Show,
 } from 'solid-js';
+import { createStore } from 'solid-js/store';
 import { mountChat } from '../../../vendor/large-marg';
-import { activity, monitored } from './core/activity';
+import { monitored } from './core/activity';
 import {
   addTasks,
   graph,
@@ -27,6 +26,16 @@ import {
   type Thread,
   thread,
 } from './core/plan';
+import { createSync } from './core/sync';
+import {
+  handoff,
+  queueState,
+  type Snapshot,
+  type Template,
+  title,
+} from './core/workflows';
+import { Monitor } from './monitor';
+import { Artifacts, Schedules } from './panels';
 import './workspace.css';
 
 type Props = {
@@ -50,23 +59,85 @@ function connectionsLabel(
 export default function Workspace(props: Props) {
   const navigate = useNavigate();
   const storage = 'orchestration.v1.' + props.owner;
-  const [warning, warn] = createSignal('');
-  let snapshot: string | null = null;
-  function restore() {
-    try {
-      snapshot = localStorage.getItem(storage);
-      return thread.array().parse(JSON.parse(snapshot ?? '[]'));
-    } catch {
-      warn('Saved conversations could not be read.');
-      return [];
-    }
-  }
-  const saved = restore();
-  const [threads, setThreads] = createSignal<Thread[]>(
-    saved.length ? saved : [newThread()]
-  );
+
+  const [threads, setThreads] = createSignal<Thread[]>([newThread()]);
+  const [templates, setTemplates] = createSignal<Template[]>([]);
+  const [loaded, setLoaded] = createSignal(false);
   const current = () => threads()[0];
-  const watched = createMemo(() => monitored(current().tasks));
+  const [view, setView] = createSignal('Plan');
+  const [filter, setFilter] = createSignal('All');
+  const [search, setSearch] = createSignal('');
+  const [drawer, setDrawer] = createSignal(false);
+  const [legacy, setLegacy] = createSignal(false);
+  const [focus, setFocus] = createSignal('');
+  const [snapshots, publish] = createStore<
+    Record<string, { value?: Snapshot; error: string; refresh: number }>
+  >({});
+  const snapshot = (id: string) => snapshots[id]?.value;
+  const state = (t: Thread) =>
+    t.tasks.some((a) => a.session && !a.accepted && snapshots[a.session]?.error)
+      ? 'Check session'
+      : queueState(t, snapshot);
+  const needs = (t: Thread) =>
+    ['Approval', 'Review result', 'Ready', 'Stopped', 'Check session'].includes(
+      state(t)
+    );
+  const due = () => templates().filter((t) => t.pending);
+  const attention = () => threads().filter(needs).length + due().length;
+  const visibleThreads = createMemo(() =>
+    threads()
+      .filter((t) => {
+        const text = [
+          title(t),
+          t.project,
+          t.entry,
+          ...t.tasks.map((a) => a.title),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return (
+          text.includes(search().toLowerCase()) &&
+          (filter() === 'All' ||
+            (filter() === 'Needs me' && needs(t)) ||
+            state(t) === filter())
+        );
+      })
+      .sort(
+        (a, b) =>
+          Number(!!b.pinned) - Number(!!a.pinned) ||
+          Number(needs(b)) - Number(needs(a))
+      )
+  );
+  const [launching, setLaunching] = createSignal('');
+  const [tick, setTick] = createSignal(0);
+  const [priority, prioritize] = createSignal('');
+  createEffect(() => {
+    if (!props.visible) return;
+    sync.refresh();
+    const timer = window.setInterval(() => setTick((n) => n + 1), 15000);
+    onCleanup(() => clearInterval(timer));
+  });
+  const sessionIds = createMemo(() => {
+    const ids = Array.from(
+      new Set(
+        threads().flatMap((t) =>
+          t.tasks
+            .flatMap((a) =>
+              a.session &&
+              !a.accepted &&
+              launching() !== a.session &&
+              !snapshot(a.session)?.terminal
+                ? [a.session]
+                : []
+            )
+            .reverse()
+        )
+      )
+    );
+    const first = priority();
+    if (ids.includes(first)) ids.unshift(...ids.splice(ids.indexOf(first), 1));
+    return monitored(ids, tick());
+  });
   const map = createMemo(() => graph(current().tasks));
   const positions = createMemo(
     () => new Map(map().nodes.map((n) => [n.task.id, n]))
@@ -89,28 +160,116 @@ export default function Workspace(props: Props) {
   );
   const options = () =>
     agents().map((a) => ({ name: a.bot.name, id: a.bot.id }));
-  const [launching, setLaunching] = createSignal('');
+
   const [notice, setNotice] = createSignal('');
   let root!: HTMLDivElement;
   let chat: ReturnType<typeof mountChat>;
   let disposed = false;
+
+  const locked = () => busy() || !!launching() || !loaded() || !!sync.error();
+  const sync = createSync(
+    props.owner,
+    (records, items) => {
+      const first =
+        records.find((t) => t.id === current().id) ?? records[0] ?? newThread();
+      const reload =
+        first.id !== current().id ||
+        JSON.stringify(first.messages) !== JSON.stringify(current().messages);
+      setThreads([first, ...records.filter((t) => t.id !== first.id)]);
+      setTemplates(items);
+      if (reload) {
+        setContext('');
+        setSelected([]);
+        chat.load({ messages: first.messages });
+      }
+      setLoaded(true);
+    },
+    () => !busy() && !launching() && props.visible
+  );
   function save(next: Thread[]) {
     if (disposed) return;
     setThreads(next);
+    sync.save(next, templates());
+  }
+  function saveTemplates(next: Template[]) {
+    setTemplates(next);
+    sync.save(threads(), next);
+  }
+  function importLocal() {
     try {
-      if (localStorage.getItem(storage) !== snapshot) {
-        warn(
-          'Another tab changed this workspace. Reload before starting work. New edits are in memory only.'
-        );
-        return;
-      }
-      const json = JSON.stringify(next);
-      localStorage.setItem(storage, json);
-      snapshot = json;
-      warn('');
+      const records = thread
+        .array()
+        .parse(JSON.parse(localStorage.getItem(storage) ?? '[]'));
+      const ids = new Set(threads().map((t) => t.id));
+      save([...threads(), ...records.filter((t) => !ids.has(t.id))]);
+      setLegacy(false);
     } catch {
-      warn('Browser storage unavailable or full. Changes are in memory only.');
+      setNotice('Could not read older conversations.');
     }
+  }
+  function refresh(id: string) {
+    prioritize(id);
+    publish(id, {
+      refresh: (snapshots[id]?.refresh ?? 0) + 1,
+      value: undefined,
+      error: '',
+    });
+  }
+  function inspect(id: string) {
+    prioritize(id);
+    setFocus(id);
+    setPanel(true);
+    setView('Plan');
+    requestAnimationFrame(() =>
+      document.getElementById('lm-' + id)?.scrollIntoView({ block: 'nearest' })
+    );
+  }
+  function attach(text: string) {
+    if (context() && !window.confirm('Replace the next message context?'))
+      return;
+    setContext(text.slice(0, 6000));
+    setPanel(false);
+  }
+  function Handoff(p: { text: string }) {
+    const [target, setTarget] = createSignal('');
+    return (
+      <>
+        <button type="button" onClick={() => attach(p.text)}>
+          Use in chat context
+        </button>
+        <select
+          aria-label="Handoff destination"
+          onChange={(e) => setTarget(e.currentTarget.value)}
+          value={target()}
+        >
+          <option value="">Choose a draft task</option>
+          <For each={current().tasks.filter((t) => !t.session)}>
+            {(a) => <option value={a.id}>{a.title}</option>}
+          </For>
+        </select>
+        <button
+          type="button"
+          disabled={!target() || locked()}
+          onClick={() => {
+            const task = current().tasks.find(
+              (t) => t.id === target() && !t.session
+            );
+            if (!task) return;
+            const prompt = handoff(task.prompt, p.text);
+            if (!prompt) {
+              setNotice(
+                'Handoff exceeds 6,000 characters. Shorten the draft first.'
+              );
+              return;
+            }
+            update(task.id, { prompt });
+            inspect(task.id);
+          }}
+        >
+          Append to draft
+        </button>
+      </>
+    );
   }
   function change(next: Thread) {
     save([next, ...threads().slice(1)]);
@@ -122,22 +281,32 @@ export default function Workspace(props: Props) {
     });
   }
   function switchTo(next: Thread, remove = false) {
+    if (locked()) return;
+    prioritize('');
+    setDrawer(false);
+    setFocus('');
+    setView('Plan');
     const others = threads().filter(
       (t) =>
         t.id !== next.id &&
         (!remove || t.id !== current().id) &&
-        (t.messages.length || t.tasks.length)
+        (t.messages.length ||
+          t.tasks.length ||
+          t.notes ||
+          t.name ||
+          t.project ||
+          t.pinned)
     );
     save([next, ...others]);
     setContext('');
     setSelected([]);
     setNotice('');
-    setPanel(false);
+    setPanel(!!next.tasks.length);
     chat.load({ messages: next.messages });
   }
   async function launch(task: Task) {
     if (
-      launching() ||
+      locked() ||
       !ready(task, current().tasks) ||
       !task.prompt.trim() ||
       !agents().some((a) => a.bot.id === task.bot)
@@ -147,17 +316,14 @@ export default function Workspace(props: Props) {
     setLaunching(id);
     setNotice('');
     // Persist the caller-assigned ID before sending. An ambiguous network failure must never dispatch twice.
-    update(task.id, { session: id });
-    if (warning()) {
-      update(task.id, { session: undefined });
+    update(task.id, { session: id, started: Date.now() });
+    if (!(await sync.flush()) || disposed) {
+      update(task.id, { session: undefined, started: undefined });
       setLaunching('');
       return;
     }
     try {
-      const result = await throwOnErr(() =>
-        sessions.create({ id, botId: task.bot, prompt: task.prompt })
-      );
-      if (result.session.id !== id) throw Error();
+      await core.launch(id, task.bot, task.prompt);
     } catch {
       if (!disposed)
         setNotice(
@@ -167,6 +333,68 @@ export default function Workspace(props: Props) {
       setLaunching('');
     }
   }
+  function planningContext(
+    history: readonly { role: string; content: string }[],
+    rosterSnapshot: ReturnType<typeof options>
+  ) {
+    const names = apps()
+      .filter((a) => selected().includes(a.key))
+      .map((a) => a.name);
+
+    return {
+      history: history
+        .slice(-6)
+        .map((m) => ({ ...m, content: m.content.slice(0, 2000) })),
+      agents: rosterSnapshot.map((a) => a.name),
+      connectedApps: names,
+      context: context(),
+      pinnedNotes: current().notes,
+      assignments: current()
+        .tasks.slice(-12)
+        .map((t) => ({
+          title: t.title,
+          status: t.accepted
+            ? 'accepted'
+            : t.session
+              ? 'delegated'
+              : 'proposed',
+        })),
+    };
+  }
+  const timeline = createMemo(() => {
+    const rows: { at: number; id?: string; label: string }[] = (
+      current().runs ?? []
+    ).map((r) => ({
+      at: r.at,
+      label: 'Core · Plan received · ' + r.ms + ' ms',
+    }));
+    for (const task of current().tasks) {
+      const id = task.id;
+      if (task.started)
+        rows.push({
+          at: task.started,
+          id,
+          label: task.title + ' · Launch requested',
+        });
+      if (task.session)
+        for (const e of task.events ?? snapshot(task.session)?.events ?? [])
+          rows.push({
+            at: e.at ? Date.parse(e.at) : 0,
+            id,
+            label:
+              task.title +
+              ' · ' +
+              e.actor +
+              ' · ' +
+              e.parts +
+              ' ' +
+              (e.stop ?? ''),
+          });
+      if (task.reviewed)
+        rows.push({ at: task.reviewed, id, label: task.title + ' · Accepted' });
+    }
+    return rows.sort((a, b) => (b.at || Infinity) - (a.at || Infinity));
+  });
   onMount(() => {
     chat = mountChat(root, {
       title: 'Large Marg',
@@ -174,35 +402,23 @@ export default function Workspace(props: Props) {
       messages: current().messages,
       greeting: 'What should we coordinate?',
       placeholder: 'Ask a question or describe a goal…',
-      onNew: () => switchTo(newThread()),
+      onNew: () => {
+        if (locked()) chat.load({ messages: current().messages });
+        else switchTo(newThread());
+      },
       onBusy: setBusy,
       async *transport({ message, history, signal }) {
+        if (!loaded() || sync.error() || launching())
+          throw Error('Wait for workspace sync.');
         const rosterSnapshot = options();
-        const names = apps()
-          .filter((a) => selected().includes(a.key))
-          .map((a) => a.name);
         const submittedContext = context();
         const payload = JSON.stringify({
-          history: history
-            .slice(-6)
-            .map((m) => ({ ...m, content: m.content.slice(0, 2000) })),
-          agents: rosterSnapshot.map((a) => a.name),
-          connectedApps: names,
-          context: submittedContext,
-          assignments: current()
-            .tasks.slice(-12)
-            .map((t) => ({
-              title: t.title,
-              status: t.accepted
-                ? 'accepted'
-                : t.session
-                  ? 'delegated'
-                  : 'proposed',
-            })),
+          ...planningContext(history, rosterSnapshot),
           message,
         });
         if (new TextEncoder().encode(payload).length > 48000)
           throw Error('Shorten the context or start a new conversation.');
+        const start = performance.now();
         const response = await core.planWork(payload, signal);
         if (response.isErr())
           throw Error(
@@ -215,6 +431,21 @@ export default function Workspace(props: Props) {
         if (signal.aborted || disposed) return;
         change({
           ...current(),
+          runs: [
+            ...(current().runs ?? []),
+            {
+              at: Date.now(),
+              ms: Math.round(performance.now() - start),
+              bytes: new TextEncoder().encode(payload).length,
+              session: response.value.session,
+              tier: response.value.tier,
+              route_source: response.value.route_source,
+              provider: response.value.provider,
+              model: response.value.model,
+              prompt_tokens: response.value.prompt_tokens,
+              completion_tokens: response.value.completion_tokens,
+            },
+          ],
           messages: [
             ...current().messages,
             { role: 'user', content: message },
@@ -223,10 +454,19 @@ export default function Workspace(props: Props) {
           tasks: [...current().tasks, ...additions],
         });
         if (context() === submittedContext) setContext('');
-        if (additions.length) setPanel(true);
+        if (additions.length) {
+          setView('Plan');
+          setPanel(true);
+        }
         yield { type: 'done' };
       },
     });
+    try {
+      setLegacy(!!localStorage.getItem(storage));
+    } catch {
+      setLegacy(false);
+    }
+    sync.refresh();
   });
   onCleanup(() => {
     disposed = true;
@@ -239,7 +479,11 @@ export default function Workspace(props: Props) {
     const agent = () => agents().find((a) => a.bot.id === task().bot);
     const [editing, edit] = createSignal(false);
     return (
-      <article class="lm-task" id={'lm-' + p.id}>
+      <article
+        class="lm-task"
+        data-selected={focus() === p.id}
+        id={'lm-' + p.id}
+      >
         <div class="lm-line">
           <b>
             {position(p.id)} · {task().title}
@@ -248,7 +492,7 @@ export default function Workspace(props: Props) {
             {task().accepted
               ? 'Accepted'
               : task().session
-                ? 'Delegated'
+                ? (snapshot(task().session ?? '')?.status ?? 'Delegated')
                 : ready(task(), current().tasks)
                   ? 'Ready'
                   : 'Waiting'}
@@ -301,7 +545,7 @@ export default function Workspace(props: Props) {
             )}
           </Show>
         </Show>
-        <details open={editing() && !task().session}>
+        <details open={editing() || focus() === p.id}>
           <summary>Agent instructions</summary>
           <textarea
             aria-label="Agent instructions"
@@ -353,13 +597,20 @@ export default function Workspace(props: Props) {
               id={id}
               accepted={task().accepted}
               owner={props.owner}
-              automatic={watched().has(id)}
-              visible={props.visible && !task().accepted && launching() !== id}
-              accept={() => update(p.id, { accepted: true })}
-              attach={(text) => {
-                setContext(text.slice(0, 6000));
-                setPanel(false);
+              live={snapshot(id)}
+              error={snapshots[id]?.error ?? ''}
+              refresh={() => refresh(id)}
+              accept={() => {
+                const a = snapshot(id);
+                if (a?.finished)
+                  update(p.id, {
+                    accepted: true,
+                    reviewed: Date.now(),
+                    result: a.report.slice(0, 6000),
+                    events: a.events.slice(-100),
+                  });
               }}
+              attach={attach}
             />
           )}
         </Show>
@@ -387,8 +638,37 @@ export default function Workspace(props: Props) {
           }}
         />
       </Show>
+      <Show when={props.visible}>
+        <For each={sessionIds()}>
+          {(id) => (
+            <Monitor
+              id={id}
+              owner={props.owner}
+              refresh={snapshots[id]?.refresh ?? 0}
+              publish={(value, error) =>
+                publish(id, {
+                  value,
+                  error,
+                  refresh: snapshots[id]?.refresh ?? 0,
+                })
+              }
+            />
+          )}
+        </For>
+      </Show>
       <header class="lm-line">
         <strong>Orchestrator</strong>
+        <button
+          type="button"
+          class="lm-inbox"
+          onClick={() => {
+            setDrawer(true);
+            setFilter('Needs me');
+            setSearch('');
+          }}
+        >
+          Needs me · {attention()}
+        </button>
         <Show when={!props.full}>
           <button
             type="button"
@@ -408,9 +688,19 @@ export default function Workspace(props: Props) {
         </Show>
       </header>
       <div class="lm-line">
+        <button
+          type="button"
+          class="lm-menu"
+          onClick={() => {
+            setDrawer((v) => !v);
+            setFilter('All');
+          }}
+        >
+          Queue
+        </button>
         <select
           aria-label="Conversation"
-          disabled={busy() || !!launching()}
+          disabled={locked()}
           value={current().id}
           onChange={(e) => {
             const next = threads().find((t) => t.id === e.currentTarget.value);
@@ -418,20 +708,16 @@ export default function Workspace(props: Props) {
           }}
         >
           <For each={threads()}>
-            {(t) => (
-              <option value={t.id}>
-                {t.messages[0]?.content.slice(0, 48) ?? 'New conversation'}
-              </option>
-            )}
+            {(t) => <option value={t.id}>{title(t)}</option>}
           </For>
         </select>
         <button
           type="button"
-          disabled={busy() || !!launching()}
+          disabled={locked()}
           onClick={() => {
             if (
               window.confirm(
-                'Remove this conversation from this browser? Agent sessions will continue in Agents.'
+                'Remove this conversation from your Macro account? Agent sessions will continue in Agents.'
               )
             )
               switchTo(threads()[1] ?? newThread(), true);
@@ -447,10 +733,110 @@ export default function Workspace(props: Props) {
           {panel() ? 'Chat' : 'Plan · ' + current().tasks.length}
         </button>
       </div>
-      <Show when={notice() || warning()}>
-        <div role="alert">{notice() || warning()}</div>
+      <Show when={sync.error() || notice()}>
+        <div role="alert">{sync.error() || notice()}</div>
       </Show>
-      <div class="lm-body" data-panel={panel()}>
+      <Show when={!loaded()}>
+        <p role="status">{sync.status()}</p>
+      </Show>
+      <div
+        class="lm-body"
+        data-panel={panel()}
+        data-drawer={drawer()}
+        inert={!loaded()}
+      >
+        <aside class="lm-queue">
+          <div class="lm-line">
+            <strong>Work queue</strong>
+            <button
+              type="button"
+              disabled={locked()}
+              onClick={() => switchTo(newThread())}
+            >
+              + New
+            </button>
+          </div>
+          <small>{sync.status()}</small>
+          <Show when={legacy()}>
+            <button type="button" disabled={locked()} onClick={importLocal}>
+              Import browser chats to Macro
+            </button>
+          </Show>
+          <input
+            type="search"
+            aria-label="Search workflows"
+            placeholder="Find a workflow"
+            value={search()}
+            onInput={(e) => setSearch(e.currentTarget.value)}
+          />
+          <select
+            aria-label="Queue filter"
+            value={filter()}
+            onChange={(e) => setFilter(e.currentTarget.value)}
+          >
+            <For
+              each={[
+                'All',
+                'Needs me',
+                'Running',
+                'Ready',
+                'Approval',
+                'Review result',
+                'Stopped',
+                'Waiting',
+                'Complete',
+                'Chat',
+                'Check session',
+              ]}
+            >
+              {(f) => <option>{f}</option>}
+            </For>
+          </select>
+          <For each={due()}>
+            {(t) => (
+              <button
+                type="button"
+                class="lm-due"
+                onClick={() => {
+                  setView('Schedules');
+                  setPanel(true);
+                  setDrawer(false);
+                }}
+              >
+                Due · {t.name}
+              </button>
+            )}
+          </For>
+          <For
+            each={visibleThreads()}
+            fallback={<small>No matching conversations</small>}
+          >
+            {(t) => (
+              <button
+                type="button"
+                class="lm-item"
+                disabled={locked()}
+                aria-pressed={current().id === t.id}
+                onClick={() => {
+                  if (t.id !== current().id) switchTo(t);
+                  setDrawer(false);
+                  setPanel(true);
+                  setView('Plan');
+                }}
+              >
+                <small data-action={needs(t)}>
+                  {t.pinned ? '★ ' : ''}
+                  {state(t)}
+                </small>
+                {title(t)}
+                <small>
+                  {t.project ? t.project + ' / ' + t.entry + ' · ' : ''}
+                  {t.tasks.length} tasks
+                </small>
+              </button>
+            )}
+          </For>
+        </aside>
         <div class="lm-chat">
           <details class="lm-context" open={!!context()}>
             <summary>
@@ -495,110 +881,256 @@ export default function Workspace(props: Props) {
           </details>
           <div class="lm-messages" ref={root} />
           <small>
-            Saved in this browser. Core sends your message, recent chat, agent
-            names, task titles and status, selected app names and added context
-            to its provider.
+            {sync.status()} · Macro account. Core sends your message, recent
+            chat, agent names, task titles and status, selected app names and
+            added context to its provider.
           </small>
         </div>
-        <section class="lm-board" aria-label="Execution plan">
-          <div class="lm-line">
-            <strong>Execution plan</strong>
-            <span>
-              {current().tasks.filter((t) => t.accepted).length} /{' '}
-              {current().tasks.length}
-            </span>
-          </div>
-          <p>
-            {agents().length} eligible{' '}
-            {agents().length === 1 ? 'agent' : 'agents'} · {apps().length}{' '}
-            connected {apps().length === 1 ? 'app' : 'apps'}
-          </p>
-          <Show when={current().tasks.length > 1}>
-            <div class="lm-map" aria-label="Task dependencies">
-              <div
-                style={{
-                  position: 'relative',
-                  width: map().width + 'px',
-                  height: map().height + 'px',
-                }}
-              >
-                <svg
-                  width={map().width}
-                  height={map().height}
-                  aria-hidden="true"
+        <section class="lm-board" aria-label="Workflow inspector">
+          <nav class="lm-tabs">
+            <For each={['Plan', 'Activity', 'Results', 'Context', 'Schedules']}>
+              {(v) => (
+                <button
+                  type="button"
+                  aria-pressed={view() === v}
+                  onClick={() => setView(v)}
                 >
+                  {v}
+                </button>
+              )}
+            </For>
+          </nav>
+          <Show when={view() === 'Plan'}>
+            <div class="lm-line">
+              <strong>Execution plan</strong>
+              <span>
+                {current().tasks.filter((t) => t.accepted).length} /{' '}
+                {current().tasks.length}
+              </span>
+            </div>
+            <p>
+              {agents().length} eligible{' '}
+              {agents().length === 1 ? 'agent' : 'agents'} · {apps().length}{' '}
+              connected {apps().length === 1 ? 'app' : 'apps'}
+            </p>
+            <Show when={current().tasks.length > 1}>
+              <div class="lm-map" aria-label="Task dependencies">
+                <div
+                  style={{
+                    position: 'relative',
+                    width: map().width + 'px',
+                    height: map().height + 'px',
+                  }}
+                >
+                  <svg
+                    width={map().width}
+                    height={map().height}
+                    aria-hidden="true"
+                  >
+                    <For each={map().nodes}>
+                      {(end) => (
+                        <For each={end.task.depends}>
+                          {(id) => (
+                            <Show when={positions().get(id)}>
+                              {(start) => (
+                                <path
+                                  d={`M${start().x} ${start().y} C${start().x + 42} ${start().y},${end.x - 42} ${end.y},${end.x} ${end.y}`}
+                                  stroke={
+                                    start().task.accepted
+                                      ? '#77ead9'
+                                      : '#788cac'
+                                  }
+                                  stroke-width="2"
+                                  fill="none"
+                                />
+                              )}
+                            </Show>
+                          )}
+                        </For>
+                      )}
+                    </For>
+                  </svg>
                   <For each={map().nodes}>
-                    {(end) => (
-                      <For each={end.task.depends}>
-                        {(id) => (
-                          <Show when={positions().get(id)}>
-                            {(start) => (
-                              <path
-                                d={`M${start().x} ${start().y} C${start().x + 42} ${start().y},${end.x - 42} ${end.y},${end.x} ${end.y}`}
-                                stroke={
-                                  start().task.accepted ? '#77ead9' : '#788cac'
-                                }
-                                stroke-width="2"
-                                fill="none"
-                              />
-                            )}
-                          </Show>
-                        )}
-                      </For>
+                    {(node) => (
+                      <button
+                        type="button"
+                        title={node.task.title}
+                        aria-label={
+                          'Go to task ' +
+                          (node.index + 1) +
+                          ' ' +
+                          node.task.title
+                        }
+                        data-state={
+                          node.task.accepted
+                            ? 'accepted'
+                            : node.task.session
+                              ? 'active'
+                              : ready(node.task, current().tasks)
+                                ? 'ready'
+                                : 'waiting'
+                        }
+                        style={{
+                          left: node.x - 17 + 'px',
+                          top: node.y - 17 + 'px',
+                        }}
+                        onClick={() => inspect(node.task.id)}
+                      >
+                        {node.index + 1}
+                      </button>
                     )}
                   </For>
-                </svg>
-                <For each={map().nodes}>
-                  {(node) => (
-                    <button
-                      type="button"
-                      title={node.task.title}
-                      aria-label={
-                        'Go to task ' + (node.index + 1) + ' ' + node.task.title
-                      }
-                      data-state={
-                        node.task.accepted
-                          ? 'accepted'
-                          : node.task.session
-                            ? 'active'
-                            : ready(node.task, current().tasks)
-                              ? 'ready'
-                              : 'waiting'
-                      }
-                      style={{
-                        left: node.x - 17 + 'px',
-                        top: node.y - 17 + 'px',
-                      }}
-                      onClick={() =>
-                        document
-                          .getElementById('lm-' + node.task.id)
-                          ?.scrollIntoView({ block: 'nearest' })
-                      }
-                    >
-                      {node.index + 1}
-                    </button>
-                  )}
-                </For>
+                </div>
               </div>
-            </div>
-          </Show>
-          <Show when={!agents().length}>
-            <p>
-              Choose or create a managed agent in <a href="/agents">Agents</a>.
-              Automatic permission approval must be off.
-            </p>
-          </Show>
-          <For
-            each={current().tasks.map((t) => t.id)}
-            fallback={
+            </Show>
+            <Show when={!agents().length}>
               <p>
-                Ask for a plan. Review each assignment before starting it.
-                Accept results to unlock dependent tasks.
+                Choose or create a managed agent in <a href="/agents">Agents</a>
+                . Automatic permission approval must be off.
               </p>
-            }
-          >
-            {(id) => <TaskCard id={id} />}
-          </For>
+            </Show>
+            <For
+              each={current().tasks.map((t) => t.id)}
+              fallback={
+                <p>
+                  Ask for a plan. Review each assignment before starting it.
+                  Accept results to unlock dependent tasks.
+                </p>
+              }
+            >
+              {(id) => <TaskCard id={id} />}
+            </For>
+          </Show>
+          <Show when={view() === 'Activity'}>
+            <h3>Execution timeline</h3>
+            <For each={timeline()} fallback={<p>No activity yet</p>}>
+              {(row) => (
+                <div class="lm-event">
+                  <small>
+                    {row.at ? new Date(row.at).toLocaleString() : 'In progress'}
+                  </small>
+                  <Show when={row.id} fallback={<span>{row.label}</span>}>
+                    {(id) => (
+                      <button type="button" onClick={() => inspect(id())}>
+                        {row.label}
+                      </button>
+                    )}
+                  </Show>
+                </div>
+              )}
+            </For>
+          </Show>
+          <Show when={view() === 'Results'}>
+            <For each={current().tasks.filter((a) => a.accepted)}>
+              {(a) => (
+                <article class="lm-task">
+                  <b>{a.title}</b>
+                  <pre>{a.result || 'See agent session'}</pre>
+                  <a href={'/agents/' + a.session}>Full session ↗</a>
+                  <Show when={a.result}>
+                    {(text) => <Handoff text={text()} />}
+                  </Show>
+                </article>
+              )}
+            </For>
+            <Show when={current().id} keyed>
+              {(_key) => (
+                <Artifacts
+                  thread={current()}
+                  link={(project, entry) =>
+                    change({ ...current(), project, entry })
+                  }
+                >
+                  {(text) => <Handoff text={text} />}
+                </Artifacts>
+              )}
+            </Show>
+          </Show>
+          <Show when={view() === 'Context'}>
+            <h3>Conversation</h3>
+            <input
+              placeholder="Workflow name"
+              aria-label="Workflow name"
+              maxlength={160}
+              value={current().name ?? ''}
+              onInput={(e) =>
+                change({
+                  ...current(),
+                  name: e.currentTarget.value || undefined,
+                })
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                change({ ...current(), pinned: !current().pinned })
+              }
+            >
+              {current().pinned ? 'Unpin' : 'Pin workflow'}
+            </button>
+            <h3>Pinned context</h3>
+            <p>Sent with every planning request. Keep credentials out.</p>
+            <textarea
+              rows={4}
+              aria-label="Pinned context"
+              maxlength={6000}
+              value={current().notes ?? ''}
+              onInput={(e) =>
+                change({ ...current(), notes: e.currentTarget.value })
+              }
+            />
+            <details>
+              <summary>Preview next request context</summary>
+              <pre>
+                {JSON.stringify(
+                  planningContext(current().messages, options()),
+                  null,
+                  2
+                )}
+              </pre>
+            </details>
+            <h3>Large Marg Core</h3>
+            <small>
+              Requested model · large-marg · Up to 6 messages · 48,000 byte
+              planning limit
+            </small>
+            <For
+              each={[...(current().runs ?? [])].reverse()}
+              fallback={<p>No requests recorded yet</p>}
+            >
+              {(r) => (
+                <article class="lm-task">
+                  <small>{new Date(r.at).toLocaleString()}</small>
+                  <b>
+                    {r.model ?? 'Model unreported'} · {r.ms} ms
+                  </b>
+                  <span>
+                    {r.bytes} request bytes · {r.prompt_tokens ?? '—'} input /{' '}
+                    {r.completion_tokens ?? '—'} output tokens
+                  </span>
+                  <Show when={r.tier || r.provider || r.route_source}>
+                    <span>
+                      Route ·{' '}
+                      {[r.tier, r.provider, r.route_source]
+                        .filter(Boolean)
+                        .join(' / ')}
+                    </span>
+                  </Show>
+                  <small>Core session · {r.session ?? 'Unavailable'}</small>
+                </article>
+              )}
+            </For>
+          </Show>
+          <Show when={view() === 'Schedules'}>
+            <Schedules
+              eligible={(id) => agents().some((a) => a.bot.id === id)}
+              thread={current()}
+              templates={templates()}
+              save={saveTemplates}
+              open={switchTo}
+              disabled={locked()}
+            />
+          </Show>
         </section>
       </div>
     </div>
@@ -608,59 +1140,21 @@ export default function Workspace(props: Props) {
 function Session(props: {
   id: string;
   owner: string;
-  visible: boolean;
   accepted: boolean;
-  automatic: boolean;
+  live?: Snapshot;
+  error: string;
+  refresh: () => void;
   accept: () => void;
   attach: (text: string) => void;
 }) {
-  const [live, setLive] = createSignal<ReturnType<typeof activity>>();
-  const [error, setError] = createSignal('');
+  const live = () => props.live;
+  const [localError, setError] = createSignal('');
+  const error = () => localError() || props.error;
   const [pending, setPending] = createSignal(false);
-  const [refresh, setRefresh] = createSignal(0);
-  createEffect(() => {
-    const manual = refresh();
-    const automatic = props.automatic;
-    if (!props.visible || (!automatic && !manual)) return;
-    let failures = 0;
-    let terminal = false;
-    const ctrl = new AbortController();
-    let timer: number;
-    async function read() {
-      try {
-        if (document.hidden) return;
-        const session = await throwOnErr(() => sessions.get(props.id));
-        if (ctrl.signal.aborted) return;
-        if (session.ownerId !== props.owner || !session.canEdit) throw Error();
-        const log = await throwOnErr(() =>
-          sessions.foldedLog(props.id, ctrl.signal)
-        );
-        if (ctrl.signal.aborted) return;
-        const snapshot = activity(log);
-        terminal = snapshot.terminal;
-        failures = 0;
-        setLive(snapshot);
-        setError('');
-      } catch {
-        if (!ctrl.signal.aborted) {
-          setLive(undefined);
-          failures++;
-          setError('Session unavailable. Check Agents.');
-        }
-      } finally {
-        if (automatic && !terminal && failures < 4 && !ctrl.signal.aborted)
-          timer = window.setTimeout(
-            () => fireAndForget(read(), 'orchestrator.status'),
-            6000 * 2 ** failures
-          );
-      }
-    }
-    fireAndForget(read(), 'orchestrator.status');
-    onCleanup(() => {
-      ctrl.abort();
-      clearTimeout(timer);
-    });
-  });
+  function reload() {
+    setError('');
+    props.refresh();
+  }
   async function answer(id: string, decision: 'approve' | 'deny') {
     if (pending() || !live()?.approvals.some((a) => a.approvalId === id))
       return;
@@ -672,10 +1166,9 @@ function Session(props: {
         decision
       );
       if (result.isErr()) throw Error();
-      setLive(undefined);
-      setRefresh((v) => v + 1);
+      reload();
     } catch {
-      setLive(undefined);
+      props.refresh();
       setError('Decision unconfirmed. Refresh the session in Agents.');
     } finally {
       setPending(false);
@@ -685,17 +1178,9 @@ function Session(props: {
     <>
       <a href={'/agents/' + props.id}>Open agent session ↗</a>
       <Show when={!props.accepted}>
-        <div role="status">
-          {error() ||
-            live()?.status ||
-            (props.automatic ? 'Connecting…' : 'Manual updates')}
-        </div>
-        <Show when={!props.automatic || error() || live()?.terminal}>
-          <button
-            type="button"
-            disabled={pending()}
-            onClick={() => setRefresh((v) => v + 1)}
-          >
+        <div role="status">{error() || live()?.status || 'Connecting…'}</div>
+        <Show when={error() || !live() || live()?.terminal}>
+          <button type="button" disabled={pending()} onClick={reload}>
             Refresh session
           </button>
         </Show>

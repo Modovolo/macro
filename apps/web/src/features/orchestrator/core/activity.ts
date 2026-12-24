@@ -24,6 +24,15 @@ export function activity(log: AgentSessionFoldedLogResponse) {
       ? 'Review result'
       : (agent?.stop?.kind ?? 'Working');
   return {
+    events: messages.map((m) => ({
+      at: m.postedAt,
+      actor: m.author.kind,
+      parts: m.parts
+        .map((p) => (p.kind === 'tool_approval' ? p.toolName : p.kind))
+        .join(' · ')
+        .slice(0, 256),
+      stop: m.stop?.kind,
+    })),
     approvals,
     finished,
     report,
@@ -32,13 +41,10 @@ export function activity(log: AgentSessionFoldedLogResponse) {
   };
 }
 
-export function monitored(
-  tasks: readonly { session?: string; accepted: boolean }[]
-) {
-  return new Set(
-    tasks
-      .filter((t) => t.session && !t.accepted)
-      .slice(-6)
-      .map((t) => t.session)
-  );
+// Keep four foreground sessions live and rotate the remaining two slots.
+export function monitored(ids: string[], tick: number) {
+  if (ids.length <= 6) return ids;
+  const tail = ids.slice(4);
+  const offset = (tick * 2) % tail.length;
+  return [...ids.slice(0, 4), tail[offset], tail[(offset + 1) % tail.length]];
 }

@@ -66,7 +66,15 @@ unaffected.
 
 ## Orchestration workspace
 
-Release the agent service and web client together. Planning uses the same
+Apply MacroDB migration `20261224180100_orchestration_workspaces.sql` via
+the updated macro-init job before deploying the agent service, then release
+the web client. The private workspace endpoint requires signed-in user
+access and supports GET and PUT under `/cognition/orchestration/workspace`.
+Allow up to 4 MiB for PUT. The service checks due reviews every 15 seconds
+using PostgreSQL row locks. Existing session log subscriptions carry live
+events. No additional public listener or Core credentials are required.
+
+Planning uses the same
 private Core transport as saved part reviews. Set both `enabled` and
 `planning-enabled` to the string `true` in the `large-marg-macro` ConfigMap
 and restart the agent service. Missing or false `planning-enabled` leaves
@@ -81,6 +89,13 @@ that a pending tool call can be denied, a result can be accepted, and the
 second task remains unstarted until explicitly approved. Verify the linked
 session in Agents. To suspend new plans, disable `planning-enabled` and
 restart the agent service. Already started sessions run independently.
+
+Check that an accepted report survives reload, another account cannot
+read it and an expired scheduled review appears once in Needs me. Check
+that Draft routine opens disabled with no triggers. To roll back, revert
+web before the service and retain the additive workspace table. Older web
+builds only display their browser-local conversations. Stop active routines
+separately if necessary.
 
 See [workspace behavior and privacy](../../docs/agent-guide/orchestrator.md).
 

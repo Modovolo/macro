@@ -43,11 +43,11 @@ describe('plan review', () => {
   it('keeps unstructured answers read only', () =>
     expect(plan('Hello').tasks).toEqual([]));
   it('bounds automatic reads and stops after a turn ends', () => {
-    const tasks = Array.from({ length: 9 }, (_, i) => ({
-      session: String(i),
-      accepted: i === 8,
-    }));
-    expect([...monitored(tasks)]).toEqual(['2', '3', '4', '5', '6', '7']);
+    const ids = Array.from({ length: 9 }, (_, i) => String(i));
+    expect(monitored(ids, 0)).toEqual(ids.slice(0, 6));
+    expect(new Set([0, 1, 2].flatMap((i) => monitored(ids, i)))).toEqual(
+      new Set(ids)
+    );
     for (const kind of ['end_turn', 'cancelled', 'refusal']) {
       expect(
         activity({
