@@ -162,3 +162,15 @@ export function getGeneratedPartFile(meshId: string) {
     cognitionApiServiceClient.getGeneratedPartFile(meshId)
   );
 }
+
+/** Each explicit submission makes one model request. Keep answers out of the query cache. */
+export function usePartReview() {
+  return useMutation(() => ({
+    mutationFn: ({ meshId, question }: { meshId: string; question: string }) =>
+      throwOnErr(() =>
+        cognitionApiServiceClient.reviewPart(meshId, { question })
+      ),
+    retry: false,
+    gcTime: 0,
+  }));
+}

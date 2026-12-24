@@ -61,6 +61,8 @@ import type {
   NotionImportReport,
   OnboardingRow,
   OnboardingState,
+  PartReview,
+  PartReviewRequest,
   PatchChatRequest,
   PrintJob,
   ReadActivityResponse,
@@ -2605,6 +2607,64 @@ export const downloadGeneratedPart = async (
     status: res.status,
     headers: res.headers,
   } as downloadGeneratedPartResponse;
+};
+
+/**
+ * @summary Review one saved part using the person's Fleet connection.
+ */
+export type reviewPartResponse200 = {
+  data: PartReview;
+  status: 200;
+};
+
+export type reviewPartResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type reviewPartResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type reviewPartResponseSuccess = reviewPartResponse200 & {
+  headers: Headers;
+};
+export type reviewPartResponseError = (
+  | reviewPartResponse409
+  | reviewPartResponse502
+) & {
+  headers: Headers;
+};
+
+export type reviewPartResponse =
+  | reviewPartResponseSuccess
+  | reviewPartResponseError;
+
+export const getReviewPartUrl = (meshId: string) => {
+  return `/fleet/parts/${meshId}/review`;
+};
+
+export const reviewPart = async (
+  meshId: string,
+  partReviewRequest: PartReviewRequest,
+  options?: RequestInit
+): Promise<reviewPartResponse> => {
+  const res = await fetch(getReviewPartUrl(meshId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(partReviewRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reviewPartResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as reviewPartResponse;
 };
 
 /**

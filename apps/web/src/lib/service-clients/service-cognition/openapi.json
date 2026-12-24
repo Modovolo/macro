@@ -2438,6 +2438,65 @@
         }
       }
     },
+    "/fleet/parts/{mesh_id}/review": {
+      "post": {
+        "tags": ["fleet"],
+        "summary": "Review one saved part using the person's Fleet connection.",
+        "operationId": "review_part",
+        "parameters": [
+          {
+            "name": "mesh_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartReview"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/fleet/parts/{project}/{entry}/{offset}": {
       "get": {
         "tags": ["fleet"],
@@ -8474,6 +8533,29 @@
             "description": "Volume in cubic millimetres."
           }
         }
+      },
+      "PartReview": {
+        "type": "object",
+        "description": "Read-only planning advice.",
+        "required": ["advice"],
+        "properties": {
+          "advice": {
+            "type": "string",
+            "description": "Plain text from the configured model."
+          }
+        }
+      },
+      "PartReviewRequest": {
+        "type": "object",
+        "description": "An explicit question about one saved part.",
+        "required": ["question"],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "User-supplied requirements, at most 4000 characters."
+          }
+        },
+        "additionalProperties": false
       },
       "PartSource": {
         "type": "object",

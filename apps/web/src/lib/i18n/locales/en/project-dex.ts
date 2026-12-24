@@ -1,5 +1,13 @@
 /** Project Dex: an index of what each hardware repository contains. */
 export default {
+  partReview: 'Review with Large Marg',
+  reviewDetails: 'Ask about orientation, fit or material',
+  reviewPrivacy:
+    'Large Marg Core sends your question, geometry measurements, printer profile details and slicing options to Anthropic. The STL stays in Fleet. This review cannot slice or print.',
+  reviewPending: 'Reviewing geometry…',
+  reviewError:
+    'Review unavailable. Check the Fleet connection and model configuration.',
+  reviewResult: 'Large Marg · Planning advice',
   generatedParts: 'Generated parts',
   partsHelp:
     'Saved privately in your connected Fleet account. Refresh after saving a part in chat.',

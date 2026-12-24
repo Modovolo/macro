@@ -1,5 +1,6 @@
 //! The fleet through the person's own connection to its MCP server.
 
+use super::reviewer::Reviewer;
 use crate::domain::models::{
     FleetOverview, GeneratedPartFile, GeneratedParts, JobId, PrintJob, PrintJobSummary, Printer,
 };
@@ -25,6 +26,7 @@ const LISTED_JOBS: u32 = 50;
 pub struct McpPrintFleet<S> {
     connections: Arc<S>,
     server: Option<ServerUrl>,
+    reviewer: Option<Reviewer>,
 }
 
 impl<S> Clone for McpPrintFleet<S> {
@@ -32,6 +34,7 @@ impl<S> Clone for McpPrintFleet<S> {
         Self {
             connections: self.connections.clone(),
             server: self.server.clone(),
+            reviewer: self.reviewer.clone(),
         }
     }
 }
@@ -52,7 +55,14 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> McpPrintFleet<S> {
         Self {
             connections: Arc::new(connections),
             server,
+            reviewer: None,
         }
+    }
+
+    /// Enable only the configured, read-only part reviewer.
+    pub fn with_reviewer(mut self, reviewer: Option<Reviewer>) -> Self {
+        self.reviewer = reviewer;
+        self
     }
 
     /// The person's fleet tools, or where they stand when they have none.
@@ -130,6 +140,7 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
         })
     }
 
+    #[tracing::instrument(name = "print_fleet.parts", skip_all, err)]
     async fn parts(
         &self,
         user: &MacroUserIdStr<'static>,
@@ -150,6 +161,37 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
         .await
     }
 
+    #[tracing::instrument(name = "print_fleet.review_part", skip_all, err)]
+    async fn review_part(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        mesh_id: &str,
+        question: &str,
+    ) -> Result<String, FleetError> {
+        let reviewer = self
+            .reviewer
+            .as_ref()
+            .ok_or_else(|| FleetError::Refused("Part review is disabled".to_owned()))?;
+        let tools = self
+            .dial(user)
+            .await?
+            .map_err(|_| FleetError::NotConnected)?;
+        let geometry: Value = call(
+            &tools,
+            user,
+            "inspect_part_geometry",
+            json!({"mesh_id":mesh_id}),
+        )
+        .await?;
+        if !geometry["geometry"]["size_mm"].is_array() {
+            return Err(FleetError::Refused("No saved geometry".to_owned()));
+        }
+        let profiles = call(&tools, user, "list_printer_profiles", json!({})).await?;
+        let options = call(&tools, user, "get_slicing_options", json!({})).await?;
+        reviewer.review(question, geometry, profiles, options).await
+    }
+
+    #[tracing::instrument(name = "print_fleet.part_file", skip_all, err)]
     async fn part_file(
         &self,
         user: &MacroUserIdStr<'static>,

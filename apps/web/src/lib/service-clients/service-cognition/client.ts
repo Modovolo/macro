@@ -13,7 +13,12 @@ import {
   type AI_USAGE_LIMIT_ERROR,
   aiUsageErrorResponseHandler,
 } from '../ai-usage-limit';
-import type { GeneratedPartFile, GeneratedParts } from './generated/schemas';
+import type {
+  GeneratedPartFile,
+  GeneratedParts,
+  PartReview,
+  PartReviewRequest,
+} from './generated/schemas';
 import type { AddServerRequest } from './generated/schemas/addServerRequest';
 import type { CatalogPage } from './generated/schemas/catalogPage';
 import type { Connector } from './generated/schemas/connector';
@@ -190,6 +195,15 @@ export const cognitionApiServiceClient = {
     return fleetFetch<GeneratedParts>(
       `/parts/${encodeURIComponent(project)}/${encodeURIComponent(entry)}/${offset}`,
       { method: 'GET', signal }
+    );
+  },
+  async reviewPart(meshId: string, request: PartReviewRequest) {
+    return fleetFetch<PartReview>(
+      `/parts/${encodeURIComponent(meshId)}/review`,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }
     );
   },
   async getGeneratedPartFile(meshId: string) {

@@ -1,10 +1,66 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { getGeneratedPartFile, useGeneratedParts } from '@queries/fleet';
+import {
+  getGeneratedPartFile,
+  useGeneratedParts,
+  usePartReview,
+} from '@queries/fleet';
 import { Button, Card } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import { verifiedStl } from '../core/cad-printing';
 import type { DexEntry, ProjectManifest } from '../core/manifest';
+
+function PartReview(props: { meshId: string }) {
+  const [question, setQuestion] = createSignal('');
+  const review = usePartReview();
+  return (
+    <details class="break-normal text-sm">
+      <summary class="cursor-pointer font-medium">
+        {t('projectDex.partReview')}
+      </summary>
+      <form
+        class="mt-3 flex flex-col items-start gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!review.isPending)
+            review.mutate({
+              meshId: props.meshId,
+              question: question().trim(),
+            });
+        }}
+      >
+        <label class="flex w-full flex-col gap-1">
+          {t('projectDex.reviewDetails')}
+          <textarea
+            class="rounded-md border border-edge-muted bg-panel px-3 py-2"
+            rows={3}
+            maxlength={4000}
+            value={question()}
+            disabled={review.isPending}
+            onInput={(e) => setQuestion(e.currentTarget.value)}
+          />
+        </label>
+        <p class="text-xs text-ink-muted">{t('projectDex.reviewPrivacy')}</p>
+        <Button type="submit" variant="secondary" disabled={review.isPending}>
+          {review.isPending
+            ? t('projectDex.reviewPending')
+            : t('projectDex.partReview')}
+        </Button>
+        <Show when={review.isError}>
+          <p role="alert">{t('projectDex.reviewError')}</p>
+        </Show>
+        <Show when={review.data}>
+          {(answer) => (
+            <div role="status">
+              <strong>{t('projectDex.reviewResult')}</strong>
+              <p class="mt-1 whitespace-pre-wrap">{answer().advice}</p>
+            </div>
+          )}
+        </Show>
+      </form>
+    </details>
+  );
+}
 
 export function GeneratedParts(props: {
   project: ProjectManifest;
@@ -119,6 +175,7 @@ export function GeneratedParts(props: {
                   )}
                 </Show>
               </div>
+              <PartReview meshId={part.mesh_id} />
             </Card.Body>
           </Card>
         )}

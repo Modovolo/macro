@@ -79,6 +79,15 @@ impl PrintFleet for RefusingFleet {
         })
     }
 
+    async fn review_part(
+        &self,
+        _: &MacroUserIdStr<'static>,
+        _: &str,
+        _: &str,
+    ) -> Result<String, FleetError> {
+        Ok("reviewed".to_owned())
+    }
+
     async fn part_file(
         &self,
         _: &MacroUserIdStr<'static>,
@@ -138,7 +147,14 @@ async fn send(
     if from_program {
         request = request.header(CODE_EXECUTION_HEADER, "1");
     }
-    let body = Body::from(json!({ "printer_id": "p1" }).to_string());
+    let body = Body::from(
+        if uri.ends_with("/review") {
+            json!({"question":"fit?"})
+        } else {
+            json!({ "printer_id": "p1" })
+        }
+        .to_string(),
+    );
     let response = router.oneshot(request.body(body).unwrap()).await.unwrap();
     let status = response.status();
     let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -231,4 +247,28 @@ async fn parts_are_scoped_and_downloads_require_a_person() {
         StatusCode::FORBIDDEN
     );
     assert_eq!(*fleet.0.lock().unwrap(), ["sample/fixture/50"]);
+}
+
+#[tokio::test]
+async fn only_a_person_can_review_a_saved_handle() {
+    let fleet = RefusingFleet::default();
+    let url = format!("/fleet/parts/part_{}/review", "a".repeat(64));
+    assert_eq!(
+        send(&fleet, "POST", &url, "owner", true).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&fleet, "POST", &url, "invalid", false).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(&fleet, "POST", "/fleet/parts/temp/review", "owner", false)
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        send(&fleet, "POST", &url, "owner", false).await.1["advice"],
+        "reviewed"
+    );
 }

@@ -319,6 +319,8 @@ export * from './onboardingStatus';
 export * from './partCut';
 export * from './partGeometry';
 export * from './partGeometryVolumeMm3';
+export * from './partReview';
+export * from './partReviewRequest';
 export * from './partSource';
 export * from './patchChatRequest';
 export * from './patchChatRequestName';

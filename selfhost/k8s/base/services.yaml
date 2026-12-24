@@ -360,7 +360,13 @@ spec:
             limits: {memory: 1Gi}
           volumeMounts:
             - {name: state, mountPath: /data/agent-git}
+            - {name: part-review, mountPath: /run/project-dex-review, readOnly: true}
       volumes:
+        - name: part-review
+          projected:
+            sources:
+              - configMap: {name: large-marg-macro, optional: true}
+              - secret: {name: large-marg-macro, optional: true}
         - {name: state, persistentVolumeClaim: {claimName: agent-git-repos}}
 ---
 apiVersion: v1

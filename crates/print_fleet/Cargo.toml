@@ -13,6 +13,13 @@ macro_authorization_core.workspace = true
 macro_authorization_inbound.workspace = true
 macro_user_id.workspace = true
 model_error_response.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
+hyper-tls.workspace = true
+native-tls.workspace = true
+tokio = { workspace = true, features = ["time"] }
+uuid.workspace = true
 rootcause.workspace = true
 serde.workspace = true
 serde_json.workspace = true

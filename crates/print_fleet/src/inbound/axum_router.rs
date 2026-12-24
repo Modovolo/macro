@@ -74,6 +74,10 @@ where
             "/fleet/parts/{mesh_id}",
             get(download_generated_part::<F, Auth>),
         )
+        .route(
+            "/fleet/parts/{mesh_id}/review",
+            post(review_part::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(16384)),
+        )
         .route("/fleet/jobs/{job_id}", get(get_fleet_job::<F, Auth>))
         .route("/fleet/jobs/{job_id}/send", post(send_fleet_job::<F, Auth>))
         .route(
@@ -333,5 +337,45 @@ pub async fn download_generated_part<F: PrintFleet, Auth: MacroAuthorizationServ
     Ok((
         [(axum::http::header::CACHE_CONTROL, "private, no-store")],
         Json(file),
+    ))
+}
+
+/// An explicit question about one saved part.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PartReviewRequest {
+    /// User-supplied requirements, at most 4000 characters.
+    pub question: String,
+}
+
+/// Read-only planning advice.
+#[derive(Serialize, ToSchema)]
+pub struct PartReview {
+    /// Plain text from the configured model.
+    pub advice: String,
+}
+
+#[utoipa::path(post,path="/fleet/parts/{mesh_id}/review",tag="fleet",operation_id="review_part",params(("mesh_id"=String,Path)),request_body=PartReviewRequest,responses((status=200,body=PartReview),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
+/// Review one saved part using the person's Fleet connection.
+pub async fn review_part<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    Person(user): Person,
+    Path(mesh_id): Path<String>,
+    Json(input): Json<PartReviewRequest>,
+) -> Result<impl IntoResponse, FleetHttpError> {
+    if !mesh_id
+        .strip_prefix("part_")
+        .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        || input.question.chars().count() > 4000
+    {
+        return Err(FleetError::Refused("Invalid part or question".to_owned()).into());
+    }
+    let advice = state
+        .fleet
+        .review_part(&user, &mesh_id, &input.question)
+        .await?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(PartReview { advice }),
     ))
 }

@@ -3684,7 +3684,7 @@ dependencies = [
  "futures-util",
  "http-types",
  "hyper 0.14.32",
- "hyper-tls",
+ "hyper-tls 0.5.0",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -15640,6 +15640,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "hyper-tls"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70206fc6890eaca9fde8a0bf71caa2ddfc9fe045ac9e5c70df101a7dbde866e0"
+dependencies = [
+ "bytes",
+ "http-body-util",
+ "hyper 1.9.0",
+ "hyper-util",
+ "native-tls",
+ "tokio",
+ "tokio-native-tls",
+ "tower-service",
+]
+
+[[package]]
 name = "hyper-util"
 version = "0.1.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -22053,11 +22069,16 @@ dependencies = [
  "connectors_core",
  "connectors_outbound",
  "cowlike",
+ "http-body-util",
+ "hyper 1.9.0",
+ "hyper-tls 0.6.0",
+ "hyper-util",
  "macro_authorization_core",
  "macro_authorization_inbound",
  "macro_user_id",
  "model_error_response",
  "model_user",
+ "native-tls",
  "rootcause",
  "serde",
  "serde_json",
@@ -22066,6 +22087,7 @@ dependencies = [
  "tower 0.5.3",
  "tracing",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 

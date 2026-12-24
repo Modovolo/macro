@@ -34,6 +34,14 @@ pub trait PrintFleet: Send + Sync + 'static {
         offset: u32,
     ) -> impl Future<Output = Result<GeneratedParts, FleetError>> + Send;
 
+    /// Request advice for the person's saved part. No printer action.
+    fn review_part(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        mesh_id: &str,
+        question: &str,
+    ) -> impl Future<Output = Result<String, FleetError>> + Send;
+
     /// Download a saved STL through the same connection.
     fn part_file(
         &self,

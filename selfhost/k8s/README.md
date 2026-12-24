@@ -49,6 +49,21 @@ Bring-up order is handled by:
 Services crash-loop until their dependencies are up. That is expected, and
 they settle on their own.
 
+## Saved part reviews
+
+Project Dex can route a saved part review through a private Core service. The
+self-hosted agent reads an optional projected volume at startup. ConfigMap
+`large-marg-macro` supplies `enabled` (the string `true` to activate),
+`endpoint` (the full HTTPS chat completions URL) and `tls.crt` (the public
+service certificate). A Secret of the same name supplies `key`. Keep these
+out of frontend configuration. Restart the agent service on key or certificate
+rotation. A missing or invalid configuration disables review.
+
+The endpoint requires a person and uses their connected Fleet server. It sends
+a question and selected measurements and settings for advice only. It does
+not send STL bytes to the model or offer printer actions. Ordinary chats are
+unaffected.
+
 ## GovLove integration page
 
 The proxy build enables **Settings → Integrations → GovLove**. Set `team_id`

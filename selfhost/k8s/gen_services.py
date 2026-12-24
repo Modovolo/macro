@@ -120,6 +120,15 @@ def deployment(name, image, command, ports, health):
         claim, path = VOLUMES[name]
         mounts.append(f"            - {{name: state, mountPath: {path}}}")
         vols.append(f"        - {{name: state, persistentVolumeClaim: {{claimName: {claim}}}}}")
+    if name == "agent-harness-service":
+        mounts.append("            - {name: part-review, mountPath: /run/project-dex-review, readOnly: true}")
+        vols[:0] = [
+            "        - name: part-review",
+            "          projected:",
+            "            sources:",
+            "              - configMap: {name: large-marg-macro, optional: true}",
+            "              - secret: {name: large-marg-macro, optional: true}",
+        ]
     if mounts:
         out += ["          volumeMounts:", *mounts, "      volumes:", *vols]
     return out

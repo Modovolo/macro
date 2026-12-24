@@ -1052,6 +1052,11 @@ pub async fn build(
         print_fleet::outbound::mcp::McpPrintFleet::new(
             composed.connectors.clone(),
             config.fleet_server()?,
+        )
+        .with_reviewer(
+            print_fleet::outbound::reviewer::Reviewer::mounted(std::path::Path::new(
+                "/run/project-dex-review",
+            )),
         ),
         authorization_state.clone(),
     );

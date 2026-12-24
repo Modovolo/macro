@@ -724,6 +724,8 @@ http-body-util = "0.1.2"
 httparse = "1.10.1"
 httpdate = "1"
 hyper = "1"
+hyper-tls = "0.6"
+native-tls = "0.2"
 hyper-util = { version = "0.1", features = ["tokio"] }
 # image's default formats minus "avif": its AVIF encoder pulls in rav1e, whose
 # build script records whether it runs in CI, so rav1e and everything above it
