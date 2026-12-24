@@ -26,9 +26,17 @@ spec:
         - name: caddy
           image: macro-proxy
           ports: [{containerPort: 8090}]
+          volumeMounts:
+            - name: govlove-integration
+              mountPath: /etc/macro/govlove-integration
+              readOnly: true
           readinessProbe:
             tcpSocket: {port: 8090}
             periodSeconds: 10
           resources:
             requests: {cpu: 20m, memory: 32Mi}
             limits: {memory: 256Mi}
+      volumes:
+        - name: govlove-integration
+          configMap:
+            name: govlove-integration

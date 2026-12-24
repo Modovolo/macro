@@ -375,6 +375,13 @@ const SETTINGS: Setting[] = [
   },
   {
     tab: 'Connected',
+    title: 'GovLove',
+    target: 'GovLove',
+    keywords:
+      'government solicitations opportunities briefs alerts saved searches',
+  },
+  {
+    tab: 'Connected',
     title: 'Granola',
     target: 'Granola',
     keywords: 'meetings notes transcripts calls import',
@@ -525,28 +532,34 @@ export function searchSettings(
     },
     ...SETTINGS.filter(
       (setting) =>
-        setting.tab === page.tab &&
-        (options.emailRowStyle !== false ||
-          setting.title !== 'Email row style') &&
-        (options.outlook !== false || setting.title !== 'Outlook') &&
-        (options.macroComputers !== false || !setting.macroComputers) &&
-        (options.desktopDownload !== false ||
-          setting.title !== 'Download the desktop app') &&
-        (options.agentNotifications !== false ||
-          setting.eventType !== AGENT_PINGS_EVENT_TYPE) &&
-        (options.whatsappLinked !== false || !setting.whatsappLinked) &&
-        (options.calendarTimeZone !== false || !setting.calendarTimeZone) &&
-        (options.calendarTeamSharing !== false ||
-          !setting.calendarTeamSharing) &&
-        (options.conversationDefaults !== false ||
-          !setting.conversationDefaults)
-    ).map((setting) => ({
-      ...setting,
-      target: settingsTarget(setting.target),
-      id: `${page.tab}:${setting.title}`,
-      page,
-      group,
-    })),
+        setting.title !== 'GovLove' ||
+        import.meta.env.VITE_ENABLE_GOVLOVE === 'true'
+    )
+      .filter(
+        (setting) =>
+          setting.tab === page.tab &&
+          (options.emailRowStyle !== false ||
+            setting.title !== 'Email row style') &&
+          (options.outlook !== false || setting.title !== 'Outlook') &&
+          (options.macroComputers !== false || !setting.macroComputers) &&
+          (options.desktopDownload !== false ||
+            setting.title !== 'Download the desktop app') &&
+          (options.agentNotifications !== false ||
+            setting.eventType !== AGENT_PINGS_EVENT_TYPE) &&
+          (options.whatsappLinked !== false || !setting.whatsappLinked) &&
+          (options.calendarTimeZone !== false || !setting.calendarTimeZone) &&
+          (options.calendarTeamSharing !== false ||
+            !setting.calendarTeamSharing) &&
+          (options.conversationDefaults !== false ||
+            !setting.conversationDefaults)
+      )
+      .map((setting) => ({
+        ...setting,
+        target: settingsTarget(setting.target),
+        id: `${page.tab}:${setting.title}`,
+        page,
+        group,
+      })),
   ]);
   return entries
     .map((entry) => {

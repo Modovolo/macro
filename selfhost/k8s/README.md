@@ -49,6 +49,20 @@ Bring-up order is handled by:
 Services crash-loop until their dependencies are up. That is expected, and
 they settle on their own.
 
+## GovLove integration page
+
+The proxy build enables **Settings → Integrations → GovLove**. Set `team_id`
+(a positive integer), `project_id` (a Macro project UUID), and `govlove_url`
+(an HTTPS origin) in `base/govlove-integration.json` or a deployment overlay.
+These values are visible to users behind the Macro login and contain no secrets.
+Match the team and project to GovLove's `MACRO_GOVLOVE_TEAM_ID` and
+`MACRO_PROJECT_ID`; configure `MACRO_API_KEY` separately in GovLove, never in
+this ConfigMap. The page reads this deployment mapping, not live GovLove state,
+so it cannot verify that the values match or that the key and access work.
+The self-hosted storage endpoint is under `/dss`; configure GovLove's Macro
+storage and web URLs appropriately for the environment. No deployment is
+performed by editing these files.
+
 ## Gmail push notifications
 
 The Gmail topic uses an authenticated Pub/Sub push subscription to

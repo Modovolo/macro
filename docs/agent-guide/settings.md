@@ -2,6 +2,16 @@
 
 ## Settings — `/app/settings/<section>`
 
+### Solicitation integration
+
+When enabled in the self-hosted build, **Integrations → GovLove** shows the
+non-secret deployment mapping and links to the destination project and GovLove.
+A configured mapping does not verify the API key, connectivity, or access to
+briefs. Review project access in Macro; saved searches and Discord alerts remain
+in GovLove. To verify the page, check the missing configuration and fetch error
+states, then open a configured project and return using **Integrations**. The
+page does not create briefs or change the mapping.
+
 ### Slack archive import
 
 Temporary message storage recovers closed IndexedDB connections without restarting

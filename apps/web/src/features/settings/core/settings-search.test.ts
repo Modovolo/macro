@@ -1,9 +1,26 @@
 import { SETTINGS_TAB_GROUPS } from '@core/constant/settingsTabsConfig';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { searchSettings } from './settings-search';
 
 const search = (query: string) => searchSettings(SETTINGS_TAB_GROUPS, query);
 describe('individual settings search', () => {
+  it('only exposes the solicitation integration when enabled', () => {
+    try {
+      vi.stubEnv('VITE_ENABLE_GOVLOVE', 'true');
+      expect(
+        search('govlove').find((result) => result.title === 'GovLove')
+      ).toMatchObject({
+        tab: 'Connected',
+        target: 'govlove',
+      });
+      vi.stubEnv('VITE_ENABLE_GOVLOVE', 'false');
+      expect(
+        search('govlove').find((result) => result.title === 'GovLove')
+      ).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('finds agent tools on the unified Integrations page', () => {
     expect(
       search('agent apps').find(

@@ -51,6 +51,7 @@ import { useConnectionsView } from './view-state';
 export type IntegrationItemHosts = {
   onOpenEmailSettings: () => void;
   onOpenMacroMcp: () => void;
+  onOpenGovLove?: () => void;
   /** Absent when the Runtimes page is unavailable. */
   onOpenLocalAgents?: () => void;
 };

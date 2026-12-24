@@ -12,6 +12,18 @@
     handle_path /discord-export/* {
         reverse_proxy discord-export.macro-discord-export.svc:80
     }
+    # Non-secret integration settings, served only on this origin.
+    handle /govlove-integration/configuration {
+        @cross_origin header Origin *
+        route {
+            respond @cross_origin 403
+            header Cache-Control "no-store"
+            header Content-Type "application/json"
+            rewrite * /configuration.json
+            root * /etc/macro/govlove-integration
+            file_server
+        }
+    }
     # Private project index. The blocks below answer any origin with CORS, so
     # refuse cross-origin reads here: same-origin GETs send no Origin.
     handle_path /project-dex-data/* {

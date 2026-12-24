@@ -50,6 +50,7 @@ RUN cd apps/web \
     && MODE=development NODE_ENV=production VITE_LOCAL_SERVERS=ALL \
        VITE_LOCAL_BACKEND_ORIGIN=same-origin VITE_LOCAL_ONLY=true \
        VITE_AI_EDITING_WORKER_URL=/ai-editing VITE_LOCAL_STACK=true \
+       VITE_ENABLE_GOVLOVE=true \
        bun run --bun build \
     && test -f dist/index.html
 

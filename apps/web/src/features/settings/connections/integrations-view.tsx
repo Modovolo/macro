@@ -1,4 +1,5 @@
 import { SearchBar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { connectFailureMessage } from '@core/connectors/connect-failure';
 import {
@@ -6,6 +7,7 @@ import {
   pendingConnectApp,
 } from '@core/connectors/pendingConnect';
 import { fireAndForget } from '@core/util/fireAndForget';
+import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import {
   appConnectorKey,
@@ -32,6 +34,7 @@ import {
 } from 'solid-js';
 import { GRANOLA_APP_SLUG } from '../../granola-connect/core/granola';
 import { SettingsRowsSkeleton } from '../components/settings-skeletons';
+import { ConnectAction } from '../integration-ui';
 import { SettingsPage } from '../primitives';
 import { AddCustomMcpDialog } from './add-custom-mcp-dialog';
 import { AiProviderPage } from './ai-provider';
@@ -235,6 +238,31 @@ function leftoverMatches(leftover: Leftover, query: string): boolean {
  * Every integration in one list: custom MCP servers first, then those in use,
  * then the rest, then the app catalog. One search filters all of them.
  */
+function govLoveItem(open: () => void): IntegrationItem {
+  return {
+    id: 'govlove',
+    name: 'GovLove',
+    kind: 'native',
+    icon: <BuildingsIcon />,
+    get description() {
+      return t('settingsIntegrations.govloveDescription');
+    },
+    categories: ['Docs'],
+    status: 'available',
+    get statusLabel() {
+      return t('settingsIntegrations.govloveStatus');
+    },
+    Actions: () => (
+      <ConnectAction
+        label={t('settingsIntegrations.govloveView')}
+        ariaLabel={t('settingsIntegrations.govloveViewLabel')}
+        variant="neutral"
+        onClick={open}
+      />
+    ),
+  };
+}
+
 function IntegrationsOverview(
   props: IntegrationsViewProps & {
     model: Accessor<ConnectionsModel>;
@@ -269,6 +297,7 @@ function IntegrationsOverview(
     ...agentTools,
     granola,
     ...aiAppItems(props),
+    ...(props.onOpenGovLove ? [govLoveItem(props.onOpenGovLove)] : []),
   ];
   const held = (item: IntegrationItem) =>
     agentTools.includes(item)
