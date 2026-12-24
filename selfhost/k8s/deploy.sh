@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
 # Render + apply Macro to the current kube context, then wait for it to settle.
-# The images for TAG must already be pushed (images/build.sh, or CI).
+# The images for the resolved map must already be pushed (images/build.sh, or CI).
 # One-time cluster setup first: ci/bootstrap.sh.
-# Env: TAG (default images/tag.sh), REG (default docker.io/jmarji),
+# Env: IMAGE_TAGS (default git plan) or TAG (legacy override), REG (default docker.io/jmarji),
 #      WAIT=0 to return right after applying.
 # Usage: ./deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 NS=macro
-TAG="${TAG:-$(images/tag.sh)}"
-REG="${REG:-docker.io/jmarji}"
+export REG="${REG:-docker.io/jmarji}"
 WAIT="${WAIT:-1}"
-IMAGES=(services proxy init sync websocket lexical ai-editing opensearch)
-
-if command -v docker >/dev/null; then
-  for i in "${IMAGES[@]}"; do
-    docker manifest inspect "$REG/macro-$i:$TAG" >/dev/null 2>&1 \
-      || { echo "missing image $REG/macro-$i:$TAG (build it first)" >&2; exit 1; }
-  done
-fi
+map=$(python3 images/plan.py --format lines)
+# Fail closed before making any cluster changes, including partial builds.
+python3 images/plan.py --format verify
 kubectl -n $NS get secret macro-oidc >/dev/null 2>&1 \
   || { echo "secret $NS/macro-oidc missing: run ci/bootstrap.sh once" >&2; exit 1; }
 
@@ -40,16 +34,17 @@ fi
 python3 render.py
 python3 gen_services.py
 
-# A throwaway overlay pinning every Macro image to $TAG.
+# A throwaway overlay pinning each Macro image to its own tag.
 mkdir -p overlays/.deploy
 {
   printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [../lke]\nimages:\n'
-  for i in "${IMAGES[@]}"; do
-    printf '  - {name: macro-%s, newName: %s/macro-%s, newTag: "%s"}\n' "$i" "$REG" "$i" "$TAG"
-  done
+  while read -r i tag; do
+    printf '  - {name: macro-%s, newName: %s/macro-%s, newTag: "%s"}\n' "$i" "$REG" "$i" "$tag"
+  done <<< "$map"
 } > overlays/.deploy/kustomization.yaml
 
-echo "deploying tag $TAG"
+echo "Deploying images"
+echo "$map"
 # Jobs are immutable, and macro-init must re-run on every upgrade (migrations).
 kubectl -n $NS delete job macro-init --ignore-not-found --wait=true
 kubectl kustomize --load-restrictor LoadRestrictionsNone overlays/.deploy | kubectl apply -f -
@@ -86,4 +81,4 @@ done
 for r in $(kubectl -n $NS get deploy,statefulset -o name); do
   kubectl -n $NS rollout status "$r" --timeout="${ROLLOUT_TIMEOUT:-15m}"
 done
-echo "deployed $TAG"
+echo "Deployment complete"

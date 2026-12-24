@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 # Caddy single-origin proxy + the static web bundle, built the way
 # `cargo x stack up` builds its headless frontend (frontend::build_static).
-# Build from the macro repo root:
-#   docker buildx build --build-context k8s=selfhost/k8s -f selfhost/k8s/images/proxy.Dockerfile -t jmarji/macro-proxy:<tag> .
+# Build through selfhost/k8s/images/build.sh to supply the manifest context.
+ARG TOOLCHAIN=tools
 FROM oven/bun:1.3.5 AS bun
 
-FROM rust:1.94-trixie AS web
+FROM rust:1.94.0-trixie AS tools
 RUN apt-get update && apt-get install -y --no-install-recommends binaryen clang git \
     && rm -rf /var/lib/apt/lists/*
 # Debian's just is too old for apps/web/justfile (`[parallel]`); upstream gets
@@ -36,15 +36,19 @@ RUN rustup target add wasm32-unknown-unknown \
        wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen-test-runner \
     && rm /tmp/wasm-pack.tgz /tmp/wasm-bindgen.tgz \
     && wasm-pack --version && wasm-bindgen --version
+# End toolchain
+FROM ${TOOLCHAIN} AS web
 WORKDIR /app
-COPY . .
+COPY --from=manifests . .
 RUN bun install --frozen-lockfile
+COPY . .
 # wasm-cache-key.ts hashes the working files listed by git, not commit history.
 # Index only build inputs in the filtered context, without storing file blobs.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=shared \
     --mount=type=cache,target=/app/target,id=macro-k8s-wasm-target,sharing=locked \
+    --mount=type=cache,target=/compiler,id=macro-proxy-v1,sharing=locked \
     git init -q && git add -N -- crates services rust-toolchain.toml flake.lock flake.nix nix .cargo static_assets \
-    && (cd apps/web && bun run dev:prepare) \
+    && (cd apps/web && WASM_PKG_CACHE_DIR=/compiler bun run dev:prepare) \
     && rm -rf .git
 RUN cd apps/web \
     && MODE=development NODE_ENV=production VITE_LOCAL_SERVERS=ALL \

@@ -151,10 +151,37 @@ unlocks the Claude, GPT and other models.
 
 ## Image tags
 
-`images/tag.sh` hashes every image input of a commit: the repo tree minus
-`.github/` and `selfhost/`, plus `images/`, `generated/` and `render.py`. A
-commit that only touches manifests, docs or workflows keeps the same tag, so
-CI finds the images already pushed and goes straight to deploying.
+Each of the eight images gets a tag derived from its own committed Git inputs.
+Run `images/tag.sh` for the complete JSON map or `images/tag.sh HEAD proxy` for
+one tag. CI publishes `images.json` as a workflow artifact and lists the build
+or reuse decision for each image in the job summary.
+
+The first release with this format needs all eight images. After that, a web
+source change typically builds only the proxy, an agent service change builds
+only services, and a Kubernetes manifest change can reuse every image. Shared
+inputs can invalidate multiple images. Update `images/plan.py` and its tests
+when adding build inputs. Keep `.github/workspace-dep-closures.json` current
+when changing Rust dependencies. Run `python3 -B images/test_plan.py` to check
+selection without Docker or Kubernetes.
+
+CI checks Docker Hub before scheduling each build. Use `force` to rebuild
+selected application images. When testing a subset, set `deploy=false`
+unless all remaining tags already exist. Deployment checks registry access
+to the complete map before changing the cluster.
+
+### Proxy and services caches
+
+CI builds the source-free tools stage once per Dockerfile prefix, publishes
+it under `tools-<hash>` in the corresponding image repository and uses its
+digest for the application build. Change the stage before `# End toolchain`
+to refresh the tools. Local builds use the same stage inline.
+
+Bun installs from manifests, patches and lockfiles before source is copied.
+This layer can be reused on a warm Docker builder. Across hosted runners,
+Actions caches the proxy's keyed WebAssembly packages and the services
+image's Rust sccache files separately by toolchain. Rust cache storage is
+limited to 2 GB. Cache misses and transfer failures allow a cold build.
+Check the compiler statistics and package cache messages in the build log.
 
 ## CI (GitHub Actions on the fork)
 
@@ -197,10 +224,15 @@ Setup (one-time):
 
 ```bash
 images/build.sh                 # all images; or e.g. images/build.sh services proxy
-./deploy.sh                     # tag defaults to images/tag.sh for HEAD
+./deploy.sh                     # resolve the complete map from HEAD
 ```
 
-Both use the committed `HEAD`. Commit first, or set `TAG=` explicitly.
+Build from a clean checkout so the Docker context matches the committed
+inputs. Sign in to Docker Hub before using private images. To redeploy a
+saved release, check out its matching manifests and run
+`IMAGE_TAGS="$(cat images.json)" ./deploy.sh`. For an older release with
+one shared tag use `TAG=abc123 ./deploy.sh`. Supply only one override. In CI, a ref that predates the
+image planner requires an existing shared `tag` for rollback.
 
 Prerequisites (one-time):
 - DNS: `macro.modovolo.com` and `macro-auth.modovolo.com` A → `139.144.165.10`
