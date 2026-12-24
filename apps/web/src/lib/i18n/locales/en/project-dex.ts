@@ -1,5 +1,18 @@
 /** Project Dex: an index of what each hardware repository contains. */
 export default {
+  generatedParts: 'Generated parts',
+  partsHelp:
+    'Saved privately in your connected Fleet account. Refresh after saving a part in chat.',
+  partsFailed:
+    'Could not load saved parts. Check your Fleet connection and server version.',
+  emptyParts: 'No saved parts for this entry.',
+  refreshParts: 'Refresh',
+  downloadPart: 'Download STL',
+  downloadFailed: 'Could not download and verify this STL.',
+  otherRevision: 'Source differs from the current project revision.',
+  cutPlane: 'Cut plane (point in mm, normal, side)',
+  nextParts: 'Next',
+  previousParts: 'Previous',
   title: 'Project Dex',
   loading: 'Loading projects',
   loadFailed: 'The project index could not be loaded.',

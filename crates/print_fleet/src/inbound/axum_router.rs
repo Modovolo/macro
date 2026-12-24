@@ -4,7 +4,7 @@
 //! and cancelling take the person: a program running with their access asks
 //! through its own tools, where approvals and its scope apply.
 
-use crate::domain::models::{FleetOverview, JobId, PrintJob};
+use crate::domain::models::{FleetOverview, GeneratedPartFile, GeneratedParts, JobId, PrintJob};
 use crate::domain::ports::{FleetError, PrintFleet};
 use axum::{
     Json, Router,
@@ -66,6 +66,14 @@ where
 {
     Router::new()
         .route("/fleet", get(get_fleet::<F, Auth>))
+        .route(
+            "/fleet/parts/{project}/{entry}/{offset}",
+            get(list_generated_parts::<F, Auth>),
+        )
+        .route(
+            "/fleet/parts/{mesh_id}",
+            get(download_generated_part::<F, Auth>),
+        )
         .route("/fleet/jobs/{job_id}", get(get_fleet_job::<F, Auth>))
         .route("/fleet/jobs/{job_id}/send", post(send_fleet_job::<F, Auth>))
         .route(
@@ -293,4 +301,37 @@ pub async fn cancel_fleet_job<F: PrintFleet, Auth: MacroAuthorizationService>(
     let job = job_id(&job)?;
 
     Ok(Json(state.fleet.cancel(&user, &job).await?))
+}
+
+#[utoipa::path(get, path="/fleet/parts/{project}/{entry}/{offset}", tag="fleet", operation_id="list_generated_parts",
+    params(("project"=String, Path),("entry"=String, Path),("offset"=u32, Path)),
+    responses((status=200,body=GeneratedParts),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
+/// List saved parts through the signed-in person's Fleet connection.
+pub async fn list_generated_parts<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    user: MacroAuthorizationExtractor<Auth, UserOnly>,
+    Path((project, entry, offset)): Path<(String, String, u32)>,
+) -> Result<Json<GeneratedParts>, FleetHttpError> {
+    Ok(Json(
+        state
+            .fleet
+            .parts(&user.authorization.macro_user_id, &project, &entry, offset)
+            .await?,
+    ))
+}
+
+#[utoipa::path(get, path="/fleet/parts/{mesh_id}", tag="fleet", operation_id="download_generated_part",
+    params(("mesh_id"=String, Path)),
+    responses((status=200,body=GeneratedPartFile),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
+/// Get one private STL for review or export.
+pub async fn download_generated_part<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    Person(user): Person,
+    Path(mesh_id): Path<String>,
+) -> Result<impl IntoResponse, FleetHttpError> {
+    let file = state.fleet.part_file(&user, &mesh_id).await?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(file),
+    ))
 }

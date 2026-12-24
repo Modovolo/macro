@@ -12,6 +12,8 @@ import {
 } from '../core/cad-printing';
 import type { DexEntry, ProjectManifest } from '../core/manifest';
 
+import { GeneratedParts } from './generated-parts';
+
 function SliceResult(props: { jobId: string }) {
   const job = useFleetJobQuery(() => props.jobId);
   return (
@@ -148,6 +150,19 @@ export function PrintBrief(props: {
           </form>
         </Card.Body>
       </Card>
+      <Show when={JSON.stringify([props.project.id, props.entry.id])} keyed>
+        {(_key) => (
+          <GeneratedParts
+            project={props.project}
+            entry={props.entry}
+            review={(id) => {
+              setInvalidJob(false);
+              setJobInput(id);
+              setJobId(id);
+            }}
+          />
+        )}
+      </Show>
       <Show when={jobId()} keyed>
         {(id) => <SliceResult jobId={id} />}
       </Show>

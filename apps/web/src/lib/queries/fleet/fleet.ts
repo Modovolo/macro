@@ -3,6 +3,7 @@ import { queryClient } from '@queries/client';
 import { cognitionApiServiceClient } from '@service-cognition/client';
 import type {
   FleetOverview,
+  GeneratedParts,
   PrintJob,
 } from '@service-cognition/generated/schemas';
 import {
@@ -135,4 +136,29 @@ export function useCancelFleetJobMutation() {
     onSuccess: showJob,
     onSettled: rereadFleet,
   }));
+}
+
+export function useGeneratedParts(
+  project: Accessor<string>,
+  entry: Accessor<string>,
+  offset: Accessor<number>
+) {
+  return useQuery<GeneratedParts>(() => {
+    const args = [project(), entry(), offset()] as const;
+    return {
+      queryKey: fleetKeys.parts(...args).queryKey,
+      queryFn: ({ signal }) =>
+        throwOnErr(() =>
+          cognitionApiServiceClient.getGeneratedParts(...args, signal)
+        ),
+      retry: false,
+      refetchOnWindowFocus: 'always',
+    };
+  });
+}
+
+export function getGeneratedPartFile(meshId: string) {
+  return throwOnErr(() =>
+    cognitionApiServiceClient.getGeneratedPartFile(meshId)
+  );
 }

@@ -1,6 +1,8 @@
 //! The fleet through the person's own connection to its MCP server.
 
-use crate::domain::models::{FleetOverview, JobId, PrintJob, PrintJobSummary, Printer};
+use crate::domain::models::{
+    FleetOverview, GeneratedPartFile, GeneratedParts, JobId, PrintJob, PrintJobSummary, Printer,
+};
 use crate::domain::ports::{FleetError, PrintFleet};
 use ai_toolset::{RequestContext, ToolSet as _};
 use connectors_core::models::{ConnectorKey, ServerUrl, Sought, Status};
@@ -126,6 +128,44 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
             printers: printers.printers,
             jobs: jobs.jobs,
         })
+    }
+
+    async fn parts(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        project: &str,
+        entry: &str,
+        offset: u32,
+    ) -> Result<GeneratedParts, FleetError> {
+        let tools = self
+            .dial(user)
+            .await?
+            .map_err(|_| FleetError::NotConnected)?;
+        call(
+            &tools,
+            user,
+            "list_generated_parts",
+            json!({"project":project, "entry":entry, "offset":offset}),
+        )
+        .await
+    }
+
+    async fn part_file(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        mesh_id: &str,
+    ) -> Result<GeneratedPartFile, FleetError> {
+        let tools = self
+            .dial(user)
+            .await?
+            .map_err(|_| FleetError::NotConnected)?;
+        call(
+            &tools,
+            user,
+            "download_generated_part",
+            json!({"mesh_id":mesh_id}),
+        )
+        .await
     }
 
     #[tracing::instrument(name = "print_fleet.job", skip_all, err)]

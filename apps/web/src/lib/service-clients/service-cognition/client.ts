@@ -13,6 +13,7 @@ import {
   type AI_USAGE_LIMIT_ERROR,
   aiUsageErrorResponseHandler,
 } from '../ai-usage-limit';
+import type { GeneratedPartFile, GeneratedParts } from './generated/schemas';
 import type { AddServerRequest } from './generated/schemas/addServerRequest';
 import type { CatalogPage } from './generated/schemas/catalogPage';
 import type { Connector } from './generated/schemas/connector';
@@ -180,7 +181,24 @@ export const cognitionApiServiceClient = {
     ).map((result) => result);
   },
 
-  /** The person's printers and print jobs, or how they stand with the fleet. */
+  async getGeneratedParts(
+    project: string,
+    entry: string,
+    offset: number,
+    signal?: AbortSignal
+  ) {
+    return fleetFetch<GeneratedParts>(
+      `/parts/${encodeURIComponent(project)}/${encodeURIComponent(entry)}/${offset}`,
+      { method: 'GET', signal }
+    );
+  },
+  async getGeneratedPartFile(meshId: string) {
+    return fleetFetch<GeneratedPartFile>(
+      `/parts/${encodeURIComponent(meshId)}`,
+      { method: 'GET' }
+    );
+  },
+
   async getFleet(signal?: AbortSignal) {
     return await fleetFetch<FleetOverview>('', { method: 'GET', signal });
   },

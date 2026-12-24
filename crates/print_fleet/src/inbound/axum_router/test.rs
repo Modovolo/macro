@@ -62,6 +62,31 @@ impl PrintFleet for RefusingFleet {
         ))
     }
 
+    async fn parts(
+        &self,
+        _: &MacroUserIdStr<'static>,
+        project: &str,
+        entry: &str,
+        offset: u32,
+    ) -> Result<GeneratedParts, FleetError> {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("{project}/{entry}/{offset}"));
+        Ok(GeneratedParts {
+            parts: vec![],
+            more: false,
+        })
+    }
+
+    async fn part_file(
+        &self,
+        _: &MacroUserIdStr<'static>,
+        _: &str,
+    ) -> Result<GeneratedPartFile, FleetError> {
+        Err(FleetError::NotConnected)
+    }
+
     async fn job(
         &self,
         _user: &MacroUserIdStr<'static>,
@@ -185,4 +210,25 @@ async fn an_unreachable_fleet_keeps_its_details_out_of_the_answer() {
 
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert_eq!(body, json!({ "message": "the fleet could not be reached" }));
+}
+
+#[tokio::test]
+async fn parts_are_scoped_and_downloads_require_a_person() {
+    let fleet = RefusingFleet::default();
+    let path = "/fleet/parts/sample/fixture/50";
+    assert_eq!(
+        send(&fleet, "GET", path, "invalid", false).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(&fleet, "GET", path, "owner", false).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        send(&fleet, "GET", "/fleet/parts/part_abc", "owner", true)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(*fleet.0.lock().unwrap(), ["sample/fixture/50"]);
 }

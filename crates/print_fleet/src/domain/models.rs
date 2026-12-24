@@ -262,3 +262,66 @@ pub enum FleetOverview {
         jobs: Vec<PrintJobSummary>,
     },
 }
+
+/// A page of private generated parts, newest first.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct GeneratedParts {
+    /// Saved versions in this entry.
+    pub parts: Vec<GeneratedPart>,
+    /// Whether another page exists.
+    pub more: bool,
+}
+
+/// Source identity supplied when the part was saved.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PartSource {
+    /// Repository name.
+    pub repository: String,
+    /// Revision of the parent mesh.
+    pub commit: String,
+    /// Path within that repository.
+    pub path: String,
+}
+
+/// Plane used for the last cut, before bed placement.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PartCut {
+    /// Point in STL coordinates, millimetres.
+    pub point: [f64; 3],
+    /// Unit vector toward the positive side.
+    pub normal: [f64; 3],
+    /// Positive or negative half.
+    pub keep: String,
+}
+
+/// A Fleet-owned STL, independent of the original project tree.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct GeneratedPart {
+    /// Persistent handle for Fleet geometry tools.
+    pub mesh_id: String,
+    /// STL filename.
+    pub filename: String,
+    /// Time saved, UTC.
+    pub created_at: String,
+    /// Output digest.
+    pub sha256: String,
+    /// Mesh digest before the last operation.
+    pub input_sha256: String,
+    /// Bounding box spans in model axes.
+    pub size_mm: [f64; 3],
+    /// Verified source supplied by the caller.
+    pub source: PartSource,
+    /// Last plane operation, if present.
+    pub cut: Option<PartCut>,
+    /// Most recent retained job in this account.
+    pub job_id: Option<String>,
+}
+
+/// A requested STL download, kept out of the listing.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct GeneratedPartFile {
+    /// Encoded STL.
+    pub mesh_base64: String,
+    /// Output digest.
+    pub sha256: String,
+}

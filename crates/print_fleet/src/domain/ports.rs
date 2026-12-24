@@ -1,6 +1,6 @@
 //! The port to the fleet.
 
-use crate::domain::models::{FleetOverview, JobId, PrintJob};
+use crate::domain::models::{FleetOverview, GeneratedPartFile, GeneratedParts, JobId, PrintJob};
 use macro_user_id::user_id::MacroUserIdStr;
 
 /// Why a fleet request failed.
@@ -24,6 +24,22 @@ pub trait PrintFleet: Send + Sync + 'static {
         &self,
         user: &MacroUserIdStr<'static>,
     ) -> impl Future<Output = Result<FleetOverview, FleetError>> + Send;
+
+    /// The person's saved parts for one Project Dex entry.
+    fn parts(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        project: &str,
+        entry: &str,
+        offset: u32,
+    ) -> impl Future<Output = Result<GeneratedParts, FleetError>> + Send;
+
+    /// Download a saved STL through the same connection.
+    fn part_file(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        mesh_id: &str,
+    ) -> impl Future<Output = Result<GeneratedPartFile, FleetError>> + Send;
 
     /// One job in full.
     fn job(

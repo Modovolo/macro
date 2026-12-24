@@ -37,6 +37,8 @@ import type {
   ExplicitMemory,
   FinishConnectRequest,
   FleetOverview,
+  GeneratedPartFile,
+  GeneratedParts,
   GenerateImageErrorBody,
   GenerateImageRequest,
   GenerateImageResponse,
@@ -2545,6 +2547,126 @@ export const startFleetJob = async (
     status: res.status,
     headers: res.headers,
   } as startFleetJobResponse;
+};
+
+/**
+ * @summary Get one private STL for review or export.
+ */
+export type downloadGeneratedPartResponse200 = {
+  data: GeneratedPartFile;
+  status: 200;
+};
+
+export type downloadGeneratedPartResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type downloadGeneratedPartResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type downloadGeneratedPartResponseSuccess =
+  downloadGeneratedPartResponse200 & {
+    headers: Headers;
+  };
+export type downloadGeneratedPartResponseError = (
+  | downloadGeneratedPartResponse409
+  | downloadGeneratedPartResponse502
+) & {
+  headers: Headers;
+};
+
+export type downloadGeneratedPartResponse =
+  | downloadGeneratedPartResponseSuccess
+  | downloadGeneratedPartResponseError;
+
+export const getDownloadGeneratedPartUrl = (meshId: string) => {
+  return `/fleet/parts/${meshId}`;
+};
+
+export const downloadGeneratedPart = async (
+  meshId: string,
+  options?: RequestInit
+): Promise<downloadGeneratedPartResponse> => {
+  const res = await fetch(getDownloadGeneratedPartUrl(meshId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: downloadGeneratedPartResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as downloadGeneratedPartResponse;
+};
+
+/**
+ * @summary List saved parts through the signed-in person's Fleet connection.
+ */
+export type listGeneratedPartsResponse200 = {
+  data: GeneratedParts;
+  status: 200;
+};
+
+export type listGeneratedPartsResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type listGeneratedPartsResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type listGeneratedPartsResponseSuccess =
+  listGeneratedPartsResponse200 & {
+    headers: Headers;
+  };
+export type listGeneratedPartsResponseError = (
+  | listGeneratedPartsResponse409
+  | listGeneratedPartsResponse502
+) & {
+  headers: Headers;
+};
+
+export type listGeneratedPartsResponse =
+  | listGeneratedPartsResponseSuccess
+  | listGeneratedPartsResponseError;
+
+export const getListGeneratedPartsUrl = (
+  project: string,
+  entry: string,
+  offset: number
+) => {
+  return `/fleet/parts/${project}/${entry}/${offset}`;
+};
+
+export const listGeneratedParts = async (
+  project: string,
+  entry: string,
+  offset: number,
+  options?: RequestInit
+): Promise<listGeneratedPartsResponse> => {
+  const res = await fetch(getListGeneratedPartsUrl(project, entry, offset), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listGeneratedPartsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listGeneratedPartsResponse;
 };
 
 /**

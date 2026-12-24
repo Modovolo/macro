@@ -2389,6 +2389,122 @@
         }
       }
     },
+    "/fleet/parts/{mesh_id}": {
+      "get": {
+        "tags": ["fleet"],
+        "summary": "Get one private STL for review or export.",
+        "operationId": "download_generated_part",
+        "parameters": [
+          {
+            "name": "mesh_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedPartFile"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fleet/parts/{project}/{entry}/{offset}": {
+      "get": {
+        "tags": ["fleet"],
+        "summary": "List saved parts through the signed-in person's Fleet connection.",
+        "operationId": "list_generated_parts",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedParts"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": ["health"],
@@ -6769,6 +6885,101 @@
           }
         }
       },
+      "GeneratedPart": {
+        "type": "object",
+        "description": "A Fleet-owned STL, independent of the original project tree.",
+        "required": [
+          "mesh_id",
+          "filename",
+          "created_at",
+          "sha256",
+          "input_sha256",
+          "size_mm",
+          "source"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "Time saved, UTC."
+          },
+          "cut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartCut",
+                "description": "Last plane operation, if present."
+              }
+            ]
+          },
+          "filename": {
+            "type": "string",
+            "description": "STL filename."
+          },
+          "input_sha256": {
+            "type": "string",
+            "description": "Mesh digest before the last operation."
+          },
+          "job_id": {
+            "type": ["string", "null"],
+            "description": "Most recent retained job in this account."
+          },
+          "mesh_id": {
+            "type": "string",
+            "description": "Persistent handle for Fleet geometry tools."
+          },
+          "sha256": {
+            "type": "string",
+            "description": "Output digest."
+          },
+          "size_mm": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Bounding box spans in model axes."
+          },
+          "source": {
+            "$ref": "#/components/schemas/PartSource",
+            "description": "Verified source supplied by the caller."
+          }
+        }
+      },
+      "GeneratedPartFile": {
+        "type": "object",
+        "description": "A requested STL download, kept out of the listing.",
+        "required": ["mesh_base64", "sha256"],
+        "properties": {
+          "mesh_base64": {
+            "type": "string",
+            "description": "Encoded STL."
+          },
+          "sha256": {
+            "type": "string",
+            "description": "Output digest."
+          }
+        }
+      },
+      "GeneratedParts": {
+        "type": "object",
+        "description": "A page of private generated parts, newest first.",
+        "required": ["parts", "more"],
+        "properties": {
+          "more": {
+            "type": "boolean",
+            "description": "Whether another page exists."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeneratedPart"
+            },
+            "description": "Saved versions in this entry."
+          }
+        }
+      },
       "GenericErrorResponse": {
         "type": "object",
         "required": ["error", "message"],
@@ -8218,6 +8429,33 @@
         "description": "Lifecycle of the onboarding flow itself.",
         "enum": ["active", "completed"]
       },
+      "PartCut": {
+        "type": "object",
+        "description": "Plane used for the last cut, before bed placement.",
+        "required": ["point", "normal", "keep"],
+        "properties": {
+          "keep": {
+            "type": "string",
+            "description": "Positive or negative half."
+          },
+          "normal": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Unit vector toward the positive side."
+          },
+          "point": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Point in STL coordinates, millimetres."
+          }
+        }
+      },
       "PartGeometry": {
         "type": "object",
         "description": "A mesh's measurements.",
@@ -8234,6 +8472,25 @@
             "type": ["number", "null"],
             "format": "double",
             "description": "Volume in cubic millimetres."
+          }
+        }
+      },
+      "PartSource": {
+        "type": "object",
+        "description": "Source identity supplied when the part was saved.",
+        "required": ["repository", "commit", "path"],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "description": "Revision of the parent mesh."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path within that repository."
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name."
           }
         }
       },
