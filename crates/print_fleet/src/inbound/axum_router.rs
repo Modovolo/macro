@@ -65,6 +65,10 @@ where
     Global: Send + Sync,
 {
     Router::new()
+        .route(
+            "/orchestration/plan",
+            post(plan_work::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
         .route("/fleet", get(get_fleet::<F, Auth>))
         .route(
             "/fleet/parts/{project}/{entry}/{offset}",
@@ -353,6 +357,23 @@ pub struct PartReviewRequest {
 pub struct PartReview {
     /// Plain text from the configured model.
     pub advice: String,
+}
+
+#[utoipa::path(post,path="/orchestration/plan",tag="orchestration",operation_id="plan_work",request_body=PartReviewRequest,responses((status=200,body=PartReview),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
+/// Suggest a plan. No user credentials or executable tools are forwarded to the model.
+pub async fn plan_work<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    Person(_user): Person,
+    Json(input): Json<PartReviewRequest>,
+) -> Result<impl IntoResponse, FleetHttpError> {
+    if input.question.trim().is_empty() || input.question.len() > 48000 {
+        return Err(FleetError::Refused("Invalid planning input".to_owned()).into());
+    }
+    let advice = state.fleet.plan(&input.question).await?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(PartReview { advice }),
+    ))
 }
 
 #[utoipa::path(post,path="/fleet/parts/{mesh_id}/review",tag="fleet",operation_id="review_part",params(("mesh_id"=String,Path)),request_body=PartReviewRequest,responses((status=200,body=PartReview),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]

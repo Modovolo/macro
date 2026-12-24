@@ -148,6 +148,7 @@ use utoipa::OpenApi;
             connectors_api::remove_connector,
             fleet_api::get_fleet,
             fleet_api::get_fleet_job,
+            fleet_api::plan_work,
             fleet_api::review_part,
             fleet_api::list_generated_parts,
             fleet_api::download_generated_part,

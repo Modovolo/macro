@@ -161,6 +161,14 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
         .await
     }
 
+    async fn plan(&self, question: &str) -> Result<String, FleetError> {
+        self.reviewer
+            .as_ref()
+            .ok_or_else(|| FleetError::Refused("Planning is disabled".to_owned()))?
+            .plan(question)
+            .await
+    }
+
     #[tracing::instrument(name = "print_fleet.review_part", skip_all, err)]
     async fn review_part(
         &self,

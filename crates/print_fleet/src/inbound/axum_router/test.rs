@@ -79,6 +79,10 @@ impl PrintFleet for RefusingFleet {
         })
     }
 
+    async fn plan(&self, question: &str) -> Result<String, FleetError> {
+        Ok(question.to_owned())
+    }
+
     async fn review_part(
         &self,
         _: &MacroUserIdStr<'static>,
@@ -148,7 +152,7 @@ async fn send(
         request = request.header(CODE_EXECUTION_HEADER, "1");
     }
     let body = Body::from(
-        if uri.ends_with("/review") {
+        if uri.ends_with("/review") || uri == "/orchestration/plan" {
             json!({"question":"fit?"})
         } else {
             json!({ "printer_id": "p1" })
@@ -271,4 +275,23 @@ async fn only_a_person_can_review_a_saved_handle() {
         send(&fleet, "POST", &url, "owner", false).await.1["advice"],
         "reviewed"
     );
+}
+
+#[tokio::test]
+async fn planning_requires_a_person_and_never_executes_fleet_operations() {
+    let fleet = RefusingFleet::default();
+    let path = "/orchestration/plan";
+    assert_eq!(
+        send(&fleet, "POST", path, "owner", true).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&fleet, "POST", path, "invalid", false).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(&fleet, "POST", path, "owner", false).await.1["advice"],
+        "fit?"
+    );
+    assert!(fleet.0.lock().unwrap().is_empty());
 }

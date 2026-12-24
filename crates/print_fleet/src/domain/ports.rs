@@ -34,6 +34,9 @@ pub trait PrintFleet: Send + Sync + 'static {
         offset: u32,
     ) -> impl Future<Output = Result<GeneratedParts, FleetError>> + Send;
 
+    /// Plan work for an authenticated person without calling any connected tools.
+    fn plan(&self, question: &str) -> impl Future<Output = Result<String, FleetError>> + Send;
+
     /// Request advice for the person's saved part. No printer action.
     fn review_part(
         &self,
