@@ -201,9 +201,15 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            selfhost/k8s
-            selfhost/discord_export
+            /selfhost/k8s/
+            /selfhost/discord_export/
+            /infra/local/openbao/
+            /infra/local/certs/ca.pem
+            /.github/kafka-cluster-topics.json
+            /crates/testing/gmail_emulator/seed.example.yaml
+            /crates/testing/outlook_emulator/seed.example.yaml
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
