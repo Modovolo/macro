@@ -325,3 +325,24 @@ pub struct GeneratedPartFile {
     /// Output digest.
     pub sha256: String,
 }
+
+/// Core planning response with the routing and usage information it actually returned.
+#[derive(serde::Serialize, utoipa::ToSchema, Default)]
+pub struct PlanningResult {
+    /// Read-only planning advice.
+    pub advice: String,
+    /// Selected routing tier, when Core reports one.
+    pub tier: Option<String>,
+    /// Routing decision source.
+    pub route_source: Option<String>,
+    /// Provider alias returned by the router.
+    pub provider: Option<String>,
+    /// Model reported by Core.
+    pub model: Option<String>,
+    /// Reported input tokens.
+    pub prompt_tokens: Option<u64>,
+    /// Reported output tokens.
+    pub completion_tokens: Option<u64>,
+    /// Opaque request session, distinct from any agent session.
+    pub session: String,
+}

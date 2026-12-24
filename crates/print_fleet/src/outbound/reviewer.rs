@@ -24,7 +24,14 @@ pub struct Reviewer {
 }
 
 #[derive(Deserialize)]
+struct Usage {
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+}
+#[derive(Deserialize)]
 struct Answer {
+    model: Option<String>,
+    usage: Option<Usage>,
     choices: Vec<Choice>,
 }
 #[derive(Deserialize)]
@@ -96,9 +103,13 @@ impl Reviewer {
     ) -> Result<String, FleetError> {
         self.complete(request(question, geometry, profiles, options))
             .await
+            .map(|result| result.advice)
     }
 
-    pub(super) async fn plan(&self, question: &str) -> Result<String, FleetError> {
+    pub(super) async fn plan(
+        &self,
+        question: &str,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
         if !self.planning_enabled {
             return Err(FleetError::Refused("Planning is disabled".to_owned()));
         }
@@ -111,39 +122,69 @@ impl Reviewer {
         })).await
     }
 
-    async fn complete(&self, body: Value) -> Result<String, FleetError> {
+    async fn complete(
+        &self,
+        body: Value,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
         let failed = || FleetError::Unavailable(report!("Core did not complete").into_dynamic());
         let payload = serde_json::to_vec(&body).map_err(|_| failed())?;
         if payload.len() > 64000 {
             return Err(failed());
         }
+        let session = Uuid::new_v4().to_string();
         let req = Request::post(self.endpoint.clone())
             .header("authorization", format!("Bearer {}", self.key))
             .header("content-type", "application/json")
             .header("x-harness-plain", "1")
-            .header("x-harness-session", Uuid::new_v4().to_string())
+            .header("x-harness-session", &session)
             .body(Full::new(Bytes::from(payload)))
             .map_err(|_| failed())?;
-        let answer: Answer = tokio::time::timeout(Duration::from_secs(90), async {
-            let response = self.client.request(req).await.map_err(|_| failed())?;
-            if !response.status().is_success() {
-                return Err(failed());
-            }
-            let bytes = Limited::new(response.into_body(), 256 * 1024)
-                .collect()
-                .await
-                .map_err(|_| failed())?
-                .to_bytes();
-            serde_json::from_slice(&bytes).map_err(|_| failed())
-        })
-        .await
-        .map_err(|_| failed())??;
+        let (answer, tier, route_source, provider, model) =
+            tokio::time::timeout(Duration::from_secs(90), async {
+                let response = self.client.request(req).await.map_err(|_| failed())?;
+                if !response.status().is_success() {
+                    return Err(failed());
+                }
+                // Forward only Core's routing labels. Headers may also contain private upstream metadata.
+                let label = |name: &str| {
+                    response
+                        .headers()
+                        .get(name)?
+                        .to_str()
+                        .ok()
+                        .filter(|s| s.len() <= 160)
+                        .map(str::to_owned)
+                };
+                let tier = label("x-harness-tier");
+                let route_source = label("x-harness-source");
+                let provider = label("x-harness-provider");
+                let model = label("x-harness-model");
+                let bytes = Limited::new(response.into_body(), 256 * 1024)
+                    .collect()
+                    .await
+                    .map_err(|_| failed())?
+                    .to_bytes();
+                serde_json::from_slice::<Answer>(&bytes)
+                    .map(|a| (a, tier, route_source, provider, model))
+                    .map_err(|_| failed())
+            })
+            .await
+            .map_err(|_| failed())??;
         answer
             .choices
             .into_iter()
             .next()
             .filter(|c| c.finish_reason == "stop" && !c.message.content.trim().is_empty())
-            .map(|c| c.message.content)
+            .map(|c| crate::domain::models::PlanningResult {
+                advice: c.message.content,
+                session,
+                model: model.or(answer.model),
+                tier,
+                route_source,
+                provider,
+                prompt_tokens: answer.usage.as_ref().and_then(|usage| usage.prompt_tokens),
+                completion_tokens: answer.usage.and_then(|usage| usage.completion_tokens),
+            })
             .ok_or_else(failed)
     }
 }

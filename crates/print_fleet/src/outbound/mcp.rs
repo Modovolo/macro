@@ -161,7 +161,10 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
         .await
     }
 
-    async fn plan(&self, question: &str) -> Result<String, FleetError> {
+    async fn plan(
+        &self,
+        question: &str,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
         self.reviewer
             .as_ref()
             .ok_or_else(|| FleetError::Refused("Planning is disabled".to_owned()))?

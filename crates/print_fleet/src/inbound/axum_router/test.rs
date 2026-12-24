@@ -79,8 +79,14 @@ impl PrintFleet for RefusingFleet {
         })
     }
 
-    async fn plan(&self, question: &str) -> Result<String, FleetError> {
-        Ok(question.to_owned())
+    async fn plan(
+        &self,
+        question: &str,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
+        Ok(crate::domain::models::PlanningResult {
+            advice: question.to_owned(),
+            ..Default::default()
+        })
     }
 
     async fn review_part(
