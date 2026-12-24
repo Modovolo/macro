@@ -197,6 +197,14 @@ export const cognitionApiServiceClient = {
       { method: 'GET', signal }
     );
   },
+  planWork(question: string, signal: AbortSignal) {
+    return fetchWithToken<PartReview>(`${dcsHost}/orchestration/plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+      signal,
+    });
+  },
   async reviewPart(meshId: string, request: PartReviewRequest) {
     return fleetFetch<PartReview>(
       `/parts/${encodeURIComponent(meshId)}/review`,

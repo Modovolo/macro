@@ -83,6 +83,12 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     iconActive: ChatsCircleFillIcon,
   },
   {
+    id: 'orchestrator',
+    label: 'Large Marg',
+    icon: getIconConfig('agent').icon,
+    iconActive: AgentFillIcon,
+  },
+  {
     id: 'agents',
     get label() {
       return t('nav.agents');

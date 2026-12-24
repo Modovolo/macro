@@ -23,8 +23,21 @@ vi.mock('@core/mobile/isTouchDevice', async () => {
 vi.mock('@core/mobile/isNativeMobilePlatform', () => ({
   isNativeMobilePlatform: () => false,
 }));
-vi.mock('@service-connection/websocket', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@service-connection/websocket')>()),
+vi.mock('../core/ui-command', () => ({
+  decideUiCommand: vi.fn(),
+  UI_COMMAND_MESSAGE: 'ui_command',
+}));
+vi.mock('@app/lib/i18n', () => ({ t: (key: string) => key }));
+vi.mock('../primitives/apply-ui-command', () => ({ applyOpen: vi.fn() }));
+vi.mock('@app/signal/splitLayout', () => ({
+  globalSplitManager: () => undefined,
+}));
+vi.mock('@core/component/Toast/Toast', () => ({ toast: vi.fn() }));
+vi.mock('@app/lib/analytics/analytics', () => ({ analytics: {} }));
+// No frames arrive in this tab-identity test. Importing the live websocket
+// stack here initializes the entire block registry while mocks are hoisted.
+vi.mock('@service-connection/websocket', () => ({
+  parseWebsocketPayload: vi.fn(),
   createConnectionWebsocketEffect: () => {},
 }));
 vi.mock('@app/lib/analytics/posthog', () => ({

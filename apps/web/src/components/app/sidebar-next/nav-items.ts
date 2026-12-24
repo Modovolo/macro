@@ -170,6 +170,13 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: LockFillIcon,
   },
   {
+    id: 'orchestrator',
+    label: 'Large Marg',
+    icon: getIconConfig('agent').icon,
+    href: '/orchestrator',
+    iconActive: AgentFillIcon,
+  },
+  {
     id: 'agents',
     get label() {
       return t('nav.agents');

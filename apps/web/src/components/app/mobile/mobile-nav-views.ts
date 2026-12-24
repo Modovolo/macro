@@ -23,6 +23,7 @@ export const MOBILE_NAV_VIEW_IDS = [
   'discord-archive',
   'fleet',
   'project-dex',
+  'orchestrator',
   'govlove',
   'settings',
 ] as const;

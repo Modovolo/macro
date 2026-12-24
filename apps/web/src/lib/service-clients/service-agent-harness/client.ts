@@ -14,6 +14,7 @@ import type {
   AgentRepositoryBranchesResponse,
   AgentSessionChangesPatchResponse,
   AgentSessionChangesResponse,
+  AgentSessionFoldedLogResponse,
   AgentSessionQueueResponse,
   AgentSessionResponse,
   AnswerToolApprovalResponse,
@@ -316,6 +317,13 @@ export const agentHarnessServiceClient = {
     return fetchWithToken<AgentRepositoryBranchesResponse>(
       `${agentHarnessHost}/agent-repositories/branches?${params}`,
       { method: 'GET' }
+    );
+  },
+
+  foldedLog(sessionId: string, signal: AbortSignal) {
+    return fetchWithToken<AgentSessionFoldedLogResponse>(
+      `${agentHarnessHost}/agent-sessions/${encodeURIComponent(sessionId)}/log/folded`,
+      { method: 'GET', signal }
     );
   },
 

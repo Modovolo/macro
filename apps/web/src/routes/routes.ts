@@ -888,6 +888,12 @@ export const projectDexProjectRoute = defineRoute({
   params: z.object({ project: z.string().min(1) }),
 });
 
+export const orchestratorSplitRoute = defineRoute({
+  id: 'view-orchestrator',
+  path: 'orchestrator',
+  claim: () => ({ namespace: 'component', id: 'orchestrator' }),
+});
+
 export const govLoveSplitRoute = defineRoute({
   id: 'view-govlove',
   path: 'govlove',

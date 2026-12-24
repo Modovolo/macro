@@ -92,6 +92,7 @@ import {
   NotFound,
   NotificationsCalendarRouteView,
   NotificationsRouteView,
+  OrchestratorRouteView,
   PasswordsRouteView,
   PipelinesRouteView,
   PrDetailRouteView,
@@ -204,6 +205,7 @@ import {
   notificationsCalendarRoute,
   notificationsRoute,
   onboardingRoute,
+  orchestratorSplitRoute,
   passwordsRoute,
   pipelinesSplitRoute,
   prDetailRoute,
@@ -564,6 +566,10 @@ export function appRouteElements(): JSX.Element {
         <Route definition={fleetSplitRoute} component={FleetRouteView}>
           <Route definition={fleetJobRoute} />
         </Route>
+        <Route
+          definition={orchestratorSplitRoute}
+          component={OrchestratorRouteView}
+        />
         <Route definition={govLoveSplitRoute} component={GovLoveRouteView} />
         <Route
           definition={projectDexSplitRoute}

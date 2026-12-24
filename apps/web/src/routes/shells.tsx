@@ -1,4 +1,5 @@
 import { CreateContextProvider } from '@app/features/command/context/create-context';
+import { OrchestratorShell } from '@app/features/orchestrator/shell';
 import { useInterfaceLanguageSync } from '@app/lib/i18n/use-interface-language-sync';
 import { SplitRouter, useSplitRouter } from '@app/lib/split-router';
 import { AppProviders } from '@components/app/AppProviders';
@@ -207,7 +208,9 @@ export function AppShell(): JSX.Element {
     <AppProviders>
       <SplitLayoutProvider>
         <AppPage>
-          <SplitLayout />
+          <OrchestratorShell>
+            <SplitLayout />
+          </OrchestratorShell>
         </AppPage>
       </SplitLayoutProvider>
     </AppProviders>

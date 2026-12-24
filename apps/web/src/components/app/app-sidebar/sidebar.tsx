@@ -105,6 +105,12 @@ const SIDEBAR_LINKS = [
     standaloneHotkey: true,
   },
   {
+    id: 'orchestrator',
+    label: 'Large Marg',
+    icon: getIconConfig('agent').icon,
+    href: '/orchestrator',
+  },
+  {
     id: 'agents',
     get label() {
       return t('nav.agents');

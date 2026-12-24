@@ -150,6 +150,7 @@
     {"route":"view-discord-archive","navigable":false,"segments":["discord-archive"]},
     {"route":"view-pipelines","navigable":false,"segments":["pipelines"]},
     {"route":"view-fleet","navigable":false,"segments":["fleet"]},
+    {"route":"view-orchestrator","navigable":false,"segments":["orchestrator"]},
     {"route":"view-govlove","navigable":false,"segments":["govlove"]},
     {"route":"view-project-dex","navigable":false,"segments":["project-dex"]},
     {"route":"view-booking-links","navigable":false,"segments":["scheduling"]},

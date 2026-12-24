@@ -64,6 +64,26 @@ a question and selected measurements and settings for advice only. It does
 not send STL bytes to the model or offer printer actions. Ordinary chats are
 unaffected.
 
+## Orchestration workspace
+
+Release the agent service and web client together. Planning uses the same
+private Core transport as saved part reviews. Set both `enabled` and
+`planning-enabled` to the string `true` in the `large-marg-macro` ConfigMap
+and restart the agent service. Missing or false `planning-enabled` leaves
+saved part reviews independent. Enabling planning allows every signed-in
+person to request a Core inference without a Fleet connection. Program
+tokens are refused. Scope the rollout and model budget accordingly.
+
+Open `/orchestrator` from the signed-in navigation or use the **LM** tab
+at the right edge. Ask for a two-step plan, inspect the proposed recipient
+and instructions, and start one task with an eligible test agent. Check
+that a pending tool call can be denied, a result can be accepted, and the
+second task remains unstarted until explicitly approved. Verify the linked
+session in Agents. To suspend new plans, disable `planning-enabled` and
+restart the agent service. Already started sessions run independently.
+
+See [workspace behavior and privacy](../../docs/agent-guide/orchestrator.md).
+
 ## GovLove integration page
 
 The proxy build enables **Settings → Integrations → GovLove**. Set `team_id`
