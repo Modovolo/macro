@@ -389,3 +389,9 @@ Credential deletion must not delete saved Macro documents.
 Sources and offline checks: [Discord export service](../discord_export/AGENTS.md).
 A real export requires bot View Channel, Read Message History and Message Content
 Intent. Provisioning and end-to-end telemetry are not verified by offline tests.
+
+### Harness operator access
+
+The agent service projects the optional large-marg-control Secret into the existing private review mount. Its operators.json maps canonical lowercase user IDs (including the macro| prefix) to separate operator bearer keys. The matched Core access.json assigns each key an opaque actor, allowed applications and an optional management grant. Use the Core operator provisioning script with a private roster. Keep both files out of source control.
+
+The operator proxy uses the mounted review client and its pinned TLS certificate. Saved-part review must be enabled. Planning can remain disabled. Restart both services after a credential change. Verify a report-only login and confirm that an unlisted login cannot read reports. The server rejects program runs and sends only the selected operator credential to Core. Browser clients never receive it.

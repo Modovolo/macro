@@ -301,3 +301,17 @@ async fn planning_requires_a_person_and_never_executes_fleet_operations() {
     );
     assert!(fleet.0.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn harness_controls_reject_programs_and_unconfigured_people() {
+    let fleet = RefusingFleet::default();
+    let path = "/orchestration/harness";
+    for (user, program, expected) in [
+        ("owner", true, StatusCode::FORBIDDEN),
+        ("invalid", false, StatusCode::UNAUTHORIZED),
+        ("owner", false, StatusCode::CONFLICT),
+    ] {
+        assert_eq!(send(&fleet, "POST", path, user, program).await.0, expected);
+    }
+    assert!(fleet.0.lock().unwrap().is_empty());
+}
