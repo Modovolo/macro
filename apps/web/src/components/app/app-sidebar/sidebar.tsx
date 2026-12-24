@@ -56,7 +56,6 @@ import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PrinterIcon from '@icon/system/regular/printer.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
-import NetworkIcon from '@icon/system/regular/share-network.svg';
 import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { cn } from '@ui';
@@ -230,16 +229,6 @@ const SIDEBAR_LINKS = [
     icon: BookOpenIcon,
     hotkey: 'k',
     hotkeyToken: TOKENS.sidebar.goTo.projectDex,
-  },
-  {
-    id: 'network',
-    get label() {
-      return t('network.title');
-    },
-    href: '/network',
-    icon: NetworkIcon,
-    hotkey: 'w',
-    hotkeyToken: TOKENS.sidebar.goTo.network,
   },
   {
     id: 'pipelines',

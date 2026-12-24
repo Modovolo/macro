@@ -147,7 +147,6 @@ export const TOKENS = {
       pipelines: 'sidebar.goTo.pipelines',
       fleet: 'sidebar.goTo.fleet',
       projectDex: 'sidebar.goTo.projectDex',
-      network: 'sidebar.goTo.network',
       external: 'sidebar.goTo.external',
       companies: 'sidebar.goTo.companies',
       folders: 'sidebar.goTo.folders',

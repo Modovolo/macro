@@ -895,13 +895,6 @@ export const projectDexSplitRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'project-dex' }),
 });
 
-/** Read-only network inventory and connections reported by agents. */
-export const networkSplitRoute = defineRoute({
-  id: 'view-network',
-  path: 'network',
-  claim: () => ({ namespace: 'component', id: 'network' }),
-});
-
 /** A shareable external chat (any provider) in External's main pane, with no channel or legacy block. */
 export const externalChatRoute = defineRoute({
   info: OPEN_TO_AGENTS,

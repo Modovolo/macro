@@ -35,7 +35,6 @@ import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PrinterIcon from '@icon/system/regular/printer.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
-import NetworkIcon from '@icon/system/regular/share-network.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import PipelinesIcon from '@icon/system/regular/tree-structure.svg';
 import BookOpenFillIcon from '@phosphor-fill/book-open-fill.svg';
@@ -246,17 +245,6 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: BookOpenFillIcon,
     hotkey: 'k',
     hotkeyToken: TOKENS.sidebar.goTo.projectDex,
-  },
-  {
-    id: 'network',
-    get label() {
-      return t('network.title');
-    },
-    href: '/network',
-    icon: NetworkIcon,
-    iconActive: NetworkIcon,
-    hotkey: 'w',
-    hotkeyToken: TOKENS.sidebar.goTo.network,
   },
   {
     id: 'pipelines',

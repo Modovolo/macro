@@ -50,7 +50,6 @@ import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import nav from './en/nav';
-import network from './en/network';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
@@ -148,7 +147,6 @@ export default {
   messageActions,
   mobile,
   nav,
-  network,
   notificationsInbox,
   passwords,
   projectDex,

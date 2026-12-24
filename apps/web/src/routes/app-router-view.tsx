@@ -88,7 +88,6 @@ import {
   HomeEntityDetailRouteView,
   MailRouteView,
   MeetingRouter,
-  NetworkRouteView,
   NotFound,
   NotificationsCalendarRouteView,
   NotificationsRouteView,
@@ -199,7 +198,6 @@ import {
   loginRoute,
   meetRoute,
   mobileEmailSignupRoute,
-  networkSplitRoute,
   notFoundRoute,
   notificationsCalendarRoute,
   notificationsRoute,
@@ -561,7 +559,6 @@ export function appRouteElements(): JSX.Element {
           definition={pipelinesSplitRoute}
           component={PipelinesRouteView}
         />
-        <Route definition={networkSplitRoute} component={NetworkRouteView} />
         <Route definition={fleetSplitRoute} component={FleetRouteView}>
           <Route definition={fleetJobRoute} />
         </Route>

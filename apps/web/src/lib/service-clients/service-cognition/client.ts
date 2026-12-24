@@ -81,29 +81,6 @@ function fleetFetch<T extends ObjectLike>(path: string, init: SafeFetchInit) {
 
 type IdMappingResponse = { target_id: string | null };
 
-export type NetworkStatus = {
-  agents: {
-    id: string;
-    last_seen_at: string | null;
-    online: boolean;
-    device_count: number;
-    edge_count: number;
-  }[];
-  devices: {
-    agent_id: string;
-    id: string;
-    label: string | null;
-    ip: string | null;
-    device_type: string | null;
-    mac: string | null;
-  }[];
-  edges: {
-    agent_id: string;
-    source: string;
-    target: string;
-    label: string | null;
-  }[];
-};
 /**
  * A connector route's base: the caller's own `/connectors`, or
  * `/teammates/{account}/connectors` for an account the caller manages (an
@@ -119,14 +96,6 @@ function connectorsPath(account?: string): string {
 type ConnectorArgs = { key: string; account?: string };
 
 export const cognitionApiServiceClient = {
-  /** Read the latest network inventory reported by agents. */
-  async getNetworkStatus(signal?: AbortSignal) {
-    return await dcsFetch<NetworkStatus>('/network/status', {
-      method: 'GET',
-      cache: 'no-store',
-      signal,
-    });
-  },
   /** Creates a mapping from source_id to target_id */
   async createIdMapping(args: { source_id: string; target_id: string }) {
     const { source_id, target_id } = args;

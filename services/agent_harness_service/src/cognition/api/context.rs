@@ -173,7 +173,6 @@ pub struct ApiContext {
     pub web_rate_limiter: WebRateLimiter,
     pub connectors_state: DcsConnectorsRouterState,
     pub fleet_state: DcsFleetRouterState,
-    pub(crate) network_state: super::network::NetworkService,
     pub callbacks_state: DcsCallbacksState,
     /// The connector service's pushed grant events, when this process is its
     /// client.

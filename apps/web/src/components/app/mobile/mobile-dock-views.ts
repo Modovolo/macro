@@ -30,7 +30,6 @@ import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PrinterIcon from '@icon/system/regular/printer.svg';
-import NetworkIcon from '@icon/system/regular/share-network.svg';
 import BookOpenFillIcon from '@phosphor-fill/book-open-fill.svg';
 import PrinterFillIcon from '@phosphor-fill/printer-fill.svg';
 import { useCurrentTeamQuery } from '@queries/team/teams';
@@ -154,14 +153,6 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     },
     icon: BookOpenIcon,
     iconActive: BookOpenFillIcon,
-  },
-  {
-    id: 'network',
-    get label() {
-      return t('network.title');
-    },
-    icon: NetworkIcon,
-    iconActive: NetworkIcon,
   },
   {
     id: 'reviews',

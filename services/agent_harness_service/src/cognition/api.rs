@@ -16,7 +16,6 @@ pub mod context;
 mod decisions;
 mod health;
 mod id_mapping;
-pub(crate) mod network;
 mod preview;
 pub mod stream;
 pub(crate) mod swagger;
@@ -187,10 +186,6 @@ fn api_router(api_context: ApiContext) -> Router {
         ))
         .merge(print_fleet::inbound::axum_router::fleet_router(
             api_context.fleet_state.clone(),
-        ))
-        .merge(network::router(
-            api_context.network_state.clone(),
-            authorization_state.clone(),
         ))
         .with_state(api_context.clone());
 

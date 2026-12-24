@@ -1055,11 +1055,6 @@ pub async fn build(
         ),
         authorization_state.clone(),
     );
-    let network_state = api::network::NetworkService::new(
-        config.network_tool_url.value(),
-        config.network_tool_token.value(),
-        config.network_tool_allowed_users.value(),
-    )?;
     let callbacks_state =
         connectors_inbound::callbacks::CallbacksState::new(composed.sign_ins.clone())
             .with_connected_hook(integration_analytics.hook(IntegrationChange::Connected));
@@ -1116,7 +1111,6 @@ pub async fn build(
         },
         connectors_state,
         fleet_state,
-        network_state,
         callbacks_state,
         connector_events: composed.connector_events.clone(),
         client_jwks: composed.client_jwks.clone(),

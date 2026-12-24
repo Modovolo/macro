@@ -141,10 +141,6 @@ const ProjectDexRouteView = lazyNamed(
   () => import('@app/features/project-dex/project-dex'),
   'ProjectDexRouteView'
 );
-const NetworkRouteView = lazyNamed(
-  () => import('@app/features/network/network'),
-  'NetworkRouteView'
-);
 const PipelinesRouteView = lazyNamed(
   () => import('@app/features/pipelines/pipelines-view'),
   'PipelinesRouteView'
@@ -389,11 +385,6 @@ registerComponent(
 registerComponent(
   'project-dex',
   () => <ProjectDexRouteView />,
-  () => composableLayout(true)
-);
-registerComponent(
-  'network',
-  () => <NetworkRouteView />,
   () => composableLayout(true)
 );
 registerComponent(

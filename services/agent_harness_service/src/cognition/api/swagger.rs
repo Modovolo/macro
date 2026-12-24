@@ -1,7 +1,7 @@
 use crate::cognition::api::{
     attachments::get_chats_for_attachment,
     chats::{chat_history, chat_history_batch_messages},
-    citations, confirmed_actions, database_query, decisions, health, network,
+    citations, confirmed_actions, database_query, decisions, health,
     preview::get_batch_preview,
     stream::chat_message::{
         self, ChatMessageError, HttpSendChatMessageRequest, SendChatMessageResponse,
@@ -146,7 +146,6 @@ use utoipa::OpenApi;
             connectors_api::finish_connector_callback,
             connectors_api::update_connector,
             connectors_api::remove_connector,
-            network::get_status,
             fleet_api::get_fleet,
             fleet_api::get_fleet_job,
             fleet_api::send_fleet_job,
