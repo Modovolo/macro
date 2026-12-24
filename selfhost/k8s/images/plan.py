@@ -49,6 +49,8 @@ def consumers(path, rust_paths):
         K8S + "generated/local.generated.env",
     ) or path.startswith(K8S + "generated/proxy/"):
         return {"proxy"}
+    if path == ".dockerignore":
+        return {"sync", "websocket"}
     if path == CLOSURES:
         return RUST
     if path.startswith(("selfhost/", ".github/", "docs/")) or (

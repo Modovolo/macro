@@ -76,6 +76,7 @@ class ImagePlan(unittest.TestCase):
                 ("infra/local/opensearch/Dockerfile", {"opensearch"}),
                 ("selfhost/k8s/generated/portmap.json", {"init"}),
                 ("bun.lock", plan.BUN),
+                (".dockerignore", {"sync", "websocket"}),
                 ("Cargo.lock", plan.RUST | plan.BUN),
             ]:
                 after = change(path)
