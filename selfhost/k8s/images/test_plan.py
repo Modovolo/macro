@@ -144,7 +144,9 @@ class ImagePlan(unittest.TestCase):
     def test_only_rust_uses_cache(self):
         wrapper = Path(__file__).parent / "services/rust-cache"
         for tool in ("rustc", "cc", "sccache"):
-            (self.root / tool).symlink_to("/bin/echo")
+            stub = self.root / tool
+            stub.write_text("#!/bin/sh\necho \"$*\"\n")
+            stub.chmod(0o755)
         for compiler, expected in [("rustc", "rustc fixture.rs"), ("cc", "fixture.rs")]:
             result = subprocess.check_output(
                 [wrapper, compiler, "fixture.rs"], env={"PATH": str(self.root)}, text=True
