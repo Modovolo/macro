@@ -18,8 +18,9 @@ Use the conversation selector to return to earlier work.
    with automatic permission approval turned off. Check its instructions
    and edit the prompt before **Approve and start**. The agent receives
    only that prompt and runs under its existing model and tool configuration.
-4. The current conversation checks unfinished sessions every six seconds
-   while visible. Review tool arguments and approve once or deny. Other
+4. While visible, the board checks the six most recent unaccepted sessions
+   every six seconds. It stops on completion and backs off on errors. Use
+   **Refresh session** for older sessions. Review tool arguments and approve once or deny. Other
    permission types, follow-up prompts and cancellation remain in Agents.
    If a launch is unconfirmed, check the session link before starting new work.
 5. Inspect the answer and **Accept result** to release dependent tasks for

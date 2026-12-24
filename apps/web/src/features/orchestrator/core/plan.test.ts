@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activity } from './activity';
+import { activity, monitored } from './activity';
 import { addTasks, graph, newThread, plan, ready, thread } from './plan';
 
 describe('plan review', () => {
@@ -42,6 +42,21 @@ describe('plan review', () => {
   });
   it('keeps unstructured answers read only', () =>
     expect(plan('Hello').tasks).toEqual([]));
+  it('bounds automatic reads and stops after a turn ends', () => {
+    const tasks = Array.from({ length: 9 }, (_, i) => ({
+      session: String(i),
+      accepted: i === 8,
+    }));
+    expect([...monitored(tasks)]).toEqual(['2', '3', '4', '5', '6', '7']);
+    for (const kind of ['end_turn', 'cancelled', 'refusal']) {
+      expect(
+        activity({
+          bot: { id: 'a', name: 'A', handle: 'a' },
+          messages: [{ author: { kind: 'agent' }, parts: [], stop: { kind } }],
+        }).terminal
+      ).toBe(true);
+    }
+  });
   it('keeps tool decisions pending until resolved by the server', () => {
     const log = {
       bot: { id: 'a', name: 'A', handle: 'a' },
@@ -55,6 +70,7 @@ describe('plan review', () => {
         },
       ],
     };
+    expect(activity(log).terminal).toBe(false);
     expect(activity(log).finished).toBe(false);
     expect(activity(log).approvals).toHaveLength(1);
   });

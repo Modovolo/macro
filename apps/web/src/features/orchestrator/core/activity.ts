@@ -23,5 +23,22 @@ export function activity(log: AgentSessionFoldedLogResponse) {
     : finished
       ? 'Review result'
       : (agent?.stop?.kind ?? 'Working');
-  return { approvals, finished, report, status };
+  return {
+    approvals,
+    finished,
+    report,
+    status,
+    terminal: !!agent?.stop && !approvals.length,
+  };
+}
+
+export function monitored(
+  tasks: readonly { session?: string; accepted: boolean }[]
+) {
+  return new Set(
+    tasks
+      .filter((t) => t.session && !t.accepted)
+      .slice(-6)
+      .map((t) => t.session)
+  );
 }

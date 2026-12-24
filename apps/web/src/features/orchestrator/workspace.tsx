@@ -16,7 +16,7 @@ import {
   Show,
 } from 'solid-js';
 import { mountChat } from '../../../vendor/large-marg';
-import { activity } from './core/activity';
+import { activity, monitored } from './core/activity';
 import {
   addTasks,
   graph,
@@ -66,6 +66,7 @@ export default function Workspace(props: Props) {
     saved.length ? saved : [newThread()]
   );
   const current = () => threads()[0];
+  const watched = createMemo(() => monitored(current().tasks));
   const map = createMemo(() => graph(current().tasks));
   const positions = createMemo(
     () => new Map(map().nodes.map((n) => [n.task.id, n]))
@@ -352,6 +353,7 @@ export default function Workspace(props: Props) {
               id={id}
               accepted={task().accepted}
               owner={props.owner}
+              automatic={watched().has(id)}
               visible={props.visible && !task().accepted && launching() !== id}
               accept={() => update(p.id, { accepted: true })}
               attach={(text) => {
@@ -608,6 +610,7 @@ function Session(props: {
   owner: string;
   visible: boolean;
   accepted: boolean;
+  automatic: boolean;
   accept: () => void;
   attach: (text: string) => void;
 }) {
@@ -616,8 +619,11 @@ function Session(props: {
   const [pending, setPending] = createSignal(false);
   const [refresh, setRefresh] = createSignal(0);
   createEffect(() => {
-    refresh();
-    if (!props.visible) return;
+    const manual = refresh();
+    const automatic = props.automatic;
+    if (!props.visible || (!automatic && !manual)) return;
+    let failures = 0;
+    let terminal = false;
     const ctrl = new AbortController();
     let timer: number;
     async function read() {
@@ -630,18 +636,22 @@ function Session(props: {
           sessions.foldedLog(props.id, ctrl.signal)
         );
         if (ctrl.signal.aborted) return;
-        setLive(activity(log));
+        const snapshot = activity(log);
+        terminal = snapshot.terminal;
+        failures = 0;
+        setLive(snapshot);
         setError('');
       } catch {
         if (!ctrl.signal.aborted) {
           setLive(undefined);
+          failures++;
           setError('Session unavailable. Check Agents.');
         }
       } finally {
-        if (!ctrl.signal.aborted)
+        if (automatic && !terminal && failures < 4 && !ctrl.signal.aborted)
           timer = window.setTimeout(
             () => fireAndForget(read(), 'orchestrator.status'),
-            6000
+            6000 * 2 ** failures
           );
       }
     }
@@ -675,7 +685,20 @@ function Session(props: {
     <>
       <a href={'/agents/' + props.id}>Open agent session ↗</a>
       <Show when={!props.accepted}>
-        <div role="status">{error() || live()?.status || 'Connecting…'}</div>
+        <div role="status">
+          {error() ||
+            live()?.status ||
+            (props.automatic ? 'Connecting…' : 'Manual updates')}
+        </div>
+        <Show when={!props.automatic || error() || live()?.terminal}>
+          <button
+            type="button"
+            disabled={pending()}
+            onClick={() => setRefresh((v) => v + 1)}
+          >
+            Refresh session
+          </button>
+        </Show>
         <For each={live()?.approvals}>
           {(a) => (
             <div class="lm-approval">
