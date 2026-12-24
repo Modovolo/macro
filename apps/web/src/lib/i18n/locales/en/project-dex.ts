@@ -43,6 +43,26 @@ export default {
   notes: 'Field notes',
   lastCommit: 'Last commit',
   contents: 'Contents',
+  printBrief: 'CAD print brief',
+  printBriefHelp:
+    'Draft a slicing request for a Macro agent, then review the Fleet result here. Project Dex lists files but does not provide their contents.',
+  stlCandidate: 'STL listed in this entry',
+  chooseStl: 'Choose an STL or ask for an export',
+  noStl:
+    'No STL is listed. Export a single part as STL in millimetres or provide an existing export.',
+  partRequirements: 'Part requirements',
+  partRequirementsHint:
+    'Intended use, material, load direction, critical fits, and surfaces that need a good finish',
+  draftSlice: 'Draft slicing request in Macro',
+  sliceJobId: 'Fleet job ID',
+  sliceJobHint:
+    'Paste the ID returned by Fleet for this part. Check that the job matches the intended model and revision.',
+  invalidSliceJob:
+    'Enter a Fleet job ID (letters and numbers only, up to 64 characters).',
+  reviewSlice: 'Review Fleet job',
+  sliceLoading: 'Loading Fleet job…',
+  sliceLoadFailed:
+    'Could not load this job. Check the ID and your Fleet connection in Macro.',
 
   typeCad: 'CAD',
   typePrintable: 'Printable',

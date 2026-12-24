@@ -102,6 +102,8 @@ function Plan(props: { plan: PrintPlan }) {
 export function FleetJobView(props: {
   job: PrintJob;
   printers: readonly Printer[];
+  /** A project brief can review a slice without offering printer controls. */
+  reviewOnly?: boolean;
 }) {
   const number = (value: number) =>
     new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 1 }).format(
@@ -124,9 +126,18 @@ export function FleetJobView(props: {
     <article class="flex flex-col gap-8">
       <header class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-3">
-          <h1 class="min-w-0 break-words text-xl font-semibold">
-            {props.job.name}
-          </h1>
+          <Show
+            when={props.reviewOnly}
+            fallback={
+              <h1 class="min-w-0 break-words text-xl font-semibold">
+                {props.job.name}
+              </h1>
+            }
+          >
+            <h4 class="min-w-0 break-words text-base font-semibold">
+              {props.job.name}
+            </h4>
+          </Show>
           <StageBadge stage={props.job.stage} />
         </div>
         <PrintStepTrack
@@ -154,7 +165,9 @@ export function FleetJobView(props: {
         </Show>
       </header>
 
-      <JobActions job={props.job} printers={props.printers} />
+      <Show when={!props.reviewOnly}>
+        <JobActions job={props.job} printers={props.printers} />
+      </Show>
 
       <Section title={t('fleet.details')}>
         <Facts

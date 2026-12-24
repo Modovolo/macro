@@ -11,6 +11,7 @@ import { KINDS } from '../components/kinds';
 import { TypeBadges } from '../components/type-badges';
 import { entryNumber, neighbours, statBars } from '../core/entries';
 import type { DexEntry, ProjectManifest } from '../core/manifest';
+import { PrintBrief } from './print-brief';
 
 function Section(props: {
   title: string;
@@ -289,6 +290,10 @@ export function EntryDetail(props: {
             </dl>
           </Section>
         )}
+      </Show>
+
+      <Show when={props.entry.types.includes('CAD')}>
+        <PrintBrief entry={props.entry} project={props.project} />
       </Show>
 
       <Section title={t('projectDex.stats')} note={t('projectDex.statsHelp')}>
