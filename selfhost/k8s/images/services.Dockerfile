@@ -29,13 +29,13 @@ COPY --from=manifests . .
 RUN bun install --frozen-lockfile && cd packages/sdk && bun install --frozen-lockfile
 COPY . .
 ARG BINS="authentication_service connection_gateway_service contacts_service document_storage_service event_stream_service document_upload_finalizer_local_worker email_service pubsub_workers seed_cli gmail_emulator outlook_emulator model_emulator capsolver_emulator agent_mailbox_fake_vendor calendar_service notification_service static_file_service unfurl_service image_proxy_service search_processing_service agent_harness_service whatsapp_session_service"
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=shared \
-    --mount=type=cache,target=/usr/local/cargo/git/db,sharing=shared \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git/db,sharing=locked \
     --mount=type=cache,target=/app/target,id=macro-k8s-target,sharing=locked \
     --mount=type=cache,target=/compiler,id=macro-services-v1,sharing=locked \
-    cargo build $(for b in $BINS; do printf -- '--bin %s ' "$b"; done) \
+    --mount=type=bind,from=k8s,source=images/services/compile.sh,target=/compile.sh \
+    bash /compile.sh $(for b in $BINS; do printf -- '--bin %s ' "$b"; done) \
       --features authentication_service/return_passwordless_code,authentication_service/no_rate_limit,search_processing_service/no_pdf \
-    && sccache --show-stats && sccache --stop-server \
     && mkdir -p /out && for b in $BINS; do cp target/debug/$b /out/ && strip /out/$b; done
 
 # Runtime = upstream docker/Dockerfile.runtime + the binaries baked in.

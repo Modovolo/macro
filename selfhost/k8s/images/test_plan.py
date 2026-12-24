@@ -141,6 +141,45 @@ class ImagePlan(unittest.TestCase):
         ):
             plan.main()
 
+    def test_services_compiler_retry(self):
+        script = Path(__file__).parent / "services/compile.sh"
+        for tool in ("rustc", "sccache"):
+            (self.root / tool).symlink_to("/bin/true")
+        cargo = self.root / "cargo"
+        cargo.write_text("""#!/bin/bash
+echo "$RUSTC_WRAPPER $*" >> calls
+if [[ -z "$RUSTC_WRAPPER" ]]; then exit "$DIRECT"; fi
+echo "$ERROR" >&2
+exit 101
+""")
+        cargo.chmod(0o755)
+        missing = "could not execute process `/wrapper rustc` (never executed)\\nNo such file or directory (os error 2)"
+        for error, direct, code, retries in [
+            (missing, 0, 0, 1),
+            (missing, 101, 101, 1),
+            ("error: invalid syntax", 0, 101, 0),
+            (missing.replace("/wrapper", "/other"), 0, 101, 0),
+        ]:
+            calls = self.root / "calls"
+            calls.write_text("")
+            result = subprocess.run(
+                ["bash", script, "--bin", "test"],
+                cwd=self.root,
+                capture_output=True,
+                check=False,
+                env={
+                    "PATH": f"{self.root}:/usr/bin:/bin",
+                    "RUSTC_WRAPPER": "/wrapper",
+                    "ERROR": error,
+                    "DIRECT": str(direct),
+                },
+            )
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertEqual(
+                calls.read_text().splitlines(),
+                ["/wrapper build --bin test"] + [" build --bin test"] * retries,
+            )
+
     def test_staged_dependencies(self):
         dependencies.stage(plan.ROOT, self.root)
         self.assertTrue((self.root / "bun.lock").is_file())
