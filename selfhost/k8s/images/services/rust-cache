@@ -1,0 +1,7 @@
+#!/bin/sh
+# cc-rs uses the RUSTC_WRAPPER basename to auto-wrap native compilers.
+# Keep C/C++ probes (including writes to /dev/null) outside sccache.
+case "${1##*/}" in
+  rustc|rustc-*) exec sccache "$@" ;;
+  *) exec "$@" ;;
+esac

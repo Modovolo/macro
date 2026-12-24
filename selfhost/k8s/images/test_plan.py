@@ -141,6 +141,16 @@ class ImagePlan(unittest.TestCase):
         ):
             plan.main()
 
+    def test_only_rust_uses_cache(self):
+        wrapper = Path(__file__).parent / "services/rust-cache"
+        for tool in ("rustc", "cc", "sccache"):
+            (self.root / tool).symlink_to("/bin/echo")
+        for compiler, expected in [("rustc", "rustc fixture.rs"), ("cc", "fixture.rs")]:
+            result = subprocess.check_output(
+                [wrapper, compiler, "fixture.rs"], env={"PATH": str(self.root)}, text=True
+            )
+            self.assertEqual(result.strip(), expected)
+
     def test_services_compiler_retry(self):
         script = Path(__file__).parent / "services/compile.sh"
         for tool in ("rustc", "sccache"):

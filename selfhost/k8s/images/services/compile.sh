@@ -4,6 +4,7 @@ set -euo pipefail
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
+test -c /dev/null || { echo "Invalid /dev/null before compilation" >&2; exit 1; }
 if cargo build "$@" 2>&1 | tee "$log"; then
   :
 else
@@ -13,6 +14,7 @@ else
      ! grep -Fq 'No such file or directory (os error 2)' "$log"; then
     exit "$rc"
   fi
+  test -c /dev/null || { echo "A build tool replaced /dev/null during compilation" >&2; exit 1; }
   echo "Compiler wrapper launch failed. Retrying once with direct rustc." >&2
   ls -l "$RUSTC_WRAPPER" >&2 || true
   rustc --version
