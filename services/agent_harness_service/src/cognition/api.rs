@@ -16,6 +16,7 @@ pub mod context;
 mod decisions;
 mod health;
 mod id_mapping;
+mod orchestration;
 mod preview;
 pub mod stream;
 pub(crate) mod swagger;
@@ -37,6 +38,7 @@ pub fn build_router(state: ApiContext) -> Router {
     if GLOBAL_CONTEXT.set(state.clone()).is_err() {
         panic!("GLOBAL_CONTEXT is set already")
     }
+    orchestration::start_clock(state.db.clone());
     let routes = api_router(state)
         .merge(health::router())
         .layer(macro_cors::cors_layer())
@@ -184,6 +186,12 @@ fn api_router(api_context: ApiContext) -> Router {
         .merge(connectors_inbound::managed::managed_connectors_router(
             api_context.connectors_state.clone(),
         ))
+        .route(
+            "/orchestration/workspace",
+            axum::routing::get(orchestration::load)
+                .put(orchestration::save)
+                .layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
         .merge(print_fleet::inbound::axum_router::fleet_router(
             api_context.fleet_state.clone(),
         ))

@@ -197,8 +197,46 @@ export const cognitionApiServiceClient = {
       { method: 'GET', signal }
     );
   },
+  workspace(signal: AbortSignal, since: number) {
+    return fetchWithToken<Record<string, unknown>>(
+      `${dcsHost}/orchestration/workspace?since=${since}`,
+      { method: 'GET', signal }
+    );
+  },
+  saveWorkspace(body: string, signal: AbortSignal) {
+    return fetchWithToken<{ revision: number }>(
+      `${dcsHost}/orchestration/workspace`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        signal,
+      }
+    );
+  },
+  harness<T extends object>(
+    request: Record<string, unknown>,
+    signal: AbortSignal
+  ) {
+    return fetchWithToken<T>(`${dcsHost}/orchestration/harness`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+  },
   planWork(question: string, signal: AbortSignal) {
-    return fetchWithToken<PartReview>(`${dcsHost}/orchestration/plan`, {
+    return fetchWithToken<
+      PartReview & {
+        model?: string | null;
+        session?: string;
+        tier?: string | null;
+        route_source?: string | null;
+        provider?: string | null;
+        prompt_tokens?: number | null;
+        completion_tokens?: number | null;
+      }
+    >(`${dcsHost}/orchestration/plan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question }),

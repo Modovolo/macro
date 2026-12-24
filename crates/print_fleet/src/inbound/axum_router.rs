@@ -66,6 +66,10 @@ where
 {
     Router::new()
         .route(
+            "/orchestration/harness",
+            post(harness_control::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
             "/orchestration/plan",
             post(plan_work::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(65536)),
         )
@@ -366,7 +370,20 @@ pub struct PlanningRequest {
     pub question: String,
 }
 
-#[utoipa::path(post,path="/orchestration/plan",tag="orchestration",operation_id="plan_work",request_body=PlanningRequest,responses((status=200,body=PartReview),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
+#[tracing::instrument(skip_all, err)]
+async fn harness_control<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    Person(user): Person,
+    Json(query): Json<serde_json::Value>,
+) -> Result<impl IntoResponse, FleetHttpError> {
+    let report = state.fleet.harness_control(&user, query).await?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(report),
+    ))
+}
+
+#[utoipa::path(post,path="/orchestration/plan",tag="orchestration",operation_id="plan_work",request_body=PlanningRequest,responses((status=200,body=crate::domain::models::PlanningResult),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
 /// Suggest a plan. No user credentials or executable tools are forwarded to the model.
 pub async fn plan_work<F: PrintFleet, Auth: MacroAuthorizationService>(
     State(state): State<FleetRouterState<F, Auth>>,
@@ -379,7 +396,7 @@ pub async fn plan_work<F: PrintFleet, Auth: MacroAuthorizationService>(
     let advice = state.fleet.plan(&input.question).await?;
     Ok((
         [(axum::http::header::CACHE_CONTROL, "private, no-store")],
-        Json(PartReview { advice }),
+        Json(advice),
     ))
 }
 

@@ -79,8 +79,14 @@ impl PrintFleet for RefusingFleet {
         })
     }
 
-    async fn plan(&self, question: &str) -> Result<String, FleetError> {
-        Ok(question.to_owned())
+    async fn plan(
+        &self,
+        question: &str,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
+        Ok(crate::domain::models::PlanningResult {
+            advice: question.to_owned(),
+            ..Default::default()
+        })
     }
 
     async fn review_part(
@@ -293,5 +299,19 @@ async fn planning_requires_a_person_and_never_executes_fleet_operations() {
         send(&fleet, "POST", path, "owner", false).await.1["advice"],
         "fit?"
     );
+    assert!(fleet.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn harness_controls_reject_programs_and_unconfigured_people() {
+    let fleet = RefusingFleet::default();
+    let path = "/orchestration/harness";
+    for (user, program, expected) in [
+        ("owner", true, StatusCode::FORBIDDEN),
+        ("invalid", false, StatusCode::UNAUTHORIZED),
+        ("owner", false, StatusCode::CONFLICT),
+    ] {
+        assert_eq!(send(&fleet, "POST", path, user, program).await.0, expected);
+    }
     assert!(fleet.0.lock().unwrap().is_empty());
 }

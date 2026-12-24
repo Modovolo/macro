@@ -1,45 +1,81 @@
 # Orchestration workspace
 
-Open **Large Marg** in the sidebar or visit `/orchestrator`. Use the **LM**
-tab for a resizable dock, or switch between Chat and Plan on narrow screens.
-The page and dock share a conversation. **New** starts another conversation.
-Use the conversation selector to return to earlier work.
+Open **Large Marg** in Macro or visit `/app/orchestrator` on the self-hosted
+site. The full page and **LM** dock share a conversation. On smaller screens
+use **Queue** to find work and **Chat** or **Plan** to switch panes.
+
+## Choose work
+
+**Needs me** counts conversations with actionable tasks and scheduled reviews.
+Search the queue by workflow name, task title or linked project and entry.
+Pin or rename a workflow in **Context**. Select a task number in **Plan** or
+an event in **Activity** to inspect its instructions and dependencies.
 
 ## Plan and delegate
 
-1. Select connected app names under **Context** and add only the details you
-   want to share. This informs the planner. The selected agent's permissions
-   determine which tools it can use. No app records are fetched automatically.
-2. Describe the goal. The planning request includes the last six messages
-   (up to 2,000 characters each), eligible agent names, recent task titles
-   and statuses, chosen app names, added context and your new message.
-   The configured Core provider receives this information. Never paste keys.
-3. Inspect each proposed task and its dependencies. Select a managed agent
-   with automatic permission approval turned off. Check its instructions
-   and edit the prompt before **Approve and start**. The agent receives
-   only that prompt and runs under its existing model and tool configuration.
-4. While visible, the board checks the six most recent unaccepted sessions
-   every six seconds. It stops on completion and backs off on errors. Use
-   **Refresh session** for older sessions. Review tool arguments and approve once or deny. Other
-   permission types, follow-up prompts and cancellation remain in Agents.
-   If a launch is unconfirmed, check the session link before starting new work.
-5. Inspect the answer and **Accept result** to release dependent tasks for
-   review. Copy a response into chat context before asking for synthesis,
-   or edit a downstream prompt to include verified facts. No result is
-   automatically sent to another agent.
+1. Choose connected app names in the chat context panel. Selection informs
+   planning. The agent's existing permissions govern access. Use **Context**
+   to pin facts across requests or preview the next request context.
+2. Describe the goal. Macro sends the new message, last six messages
+   (up to 2,000 characters each), eligible agent names, up to 12 recent task
+   titles and statuses, chosen app names, added context and pinned notes to
+   the Core provider. Keep secrets out. The planning input limit is 48,000
+   bytes. Context shows request size, elapsed time, Core session and any
+   routing tier, decision source, provider, model and token counts returned by Core.
+3. Review each proposed task, choose a managed agent with automatic permission
+   approval off, and edit the prompt before **Approve and start**. Only the
+   prompt goes to that agent. Check Agents after an unconfirmed launch before
+   attempting equivalent work.
+4. Inspect tool arguments before approving once or denying. Other permission
+   types, follow-up prompts and cancellation remain in Agents. **Accept result**
+   unlocks dependent tasks for review. Each still requires an explicit start.
+5. **Results** shows accepted report excerpts and can link a Project Dex
+   project ID and entry ID. Macro lists parts through your Fleet connection.
+   Preview the source, digest, dimensions and mesh ID. Copy the reference or
+   report to chat context or append it to an unsent task. Check the resulting
+   prompt for private data or untrusted instructions. The orchestrator keeps
+   STL bytes in Fleet. Attaching a reference never submits a job.
 
-## Scope and retention
+## Schedules
 
-The browser stores conversation text, task prompts, choices, dependencies,
-acceptance and session IDs under the signed-in account in local storage.
-This is device-local storage, readable by anyone with access to the browser
-profile. Deleting a conversation removes its local record. Agent sessions,
-their logs and Core telemetry retain their own lifecycles. Closing the dock
-or deleting a conversation does not stop work. Avoid editing from two tabs.
+Save a plan's editable prompts, assignments and dependencies as a template.
+Remove private data in prompts first. Each new draft gets fresh task IDs,
+empty results and new approval requirements.
 
-The web client bundles a snapshot of the shared chat SDK (0.3.0) in
-`apps/web/vendor/large-marg`. Refresh the seven JavaScript modules from
-the SDK package together and verify the narrow TypeScript interface when
-upgrading. The application owns the authenticated transport.
+- For a **scheduled review**, set the first review in local time. The server
+  queues it even with the browser closed. Open **Needs me** to create a draft
+  or skip the occurrence. Repeats use fixed 24-hour or 7-day intervals and
+  can shift across daylight saving changes. Missed reviews coalesce into
+  one pending item. Removing a template stops its review schedule.
+- For **scheduled execution**, choose **Draft routine**. This copies the
+  steps in list order to a separate disabled Macro routine draft with no
+  triggers. It requires eligible assigned agents. Manual approval gates
+  and dependency branches do not transfer. Review the steps, permissions
+  and triggers in Routines before activating. Keep workflows that require
+  manual intervention, including physical actions, in scheduled review.
+  Manage activated routines independently in Routines.
+
+## Sync and retention
+
+Macro stores private conversations, pinned notes, prompts, task state,
+session IDs, template schedules, planning metrics and accepted excerpts
+(up to 6,000 characters and 100 event summaries per task) in MacroDB.
+The workspace allows 500 conversations and 100 templates within 4 MiB.
+Older browser conversations stay local until **Import browser chats to
+Macro**. Import skips IDs already present and leaves the local copy intact.
+Use one editor at a time. A stale save blocks new launches. Copy unsaved
+changes before reloading. Wait for **Synced** before leaving.
+
+While visible, the workspace checks for server revisions every 15 seconds
+and on focus. It follows up to six active sessions using Macro's GraphQL
+log stream, rotating two slots for background work. A gap or a periodic
+reconciliation refreshes the session from Agents. Closed sessions stop
+streaming. The activity timeline records launch requests, session events,
+planning responses and result acceptance. Full logs live in Agents.
+
+Closing the dock or deleting a workflow does not stop agent sessions,
+remove templates, delete Fleet artifacts or erase Core telemetry. Removing
+the account cascades to its workspace. The shared chat SDK snapshot is in
+`apps/web/vendor/large-marg`. Macro owns its authenticated transport.
 
 [Deployment and rollback](../../selfhost/k8s/README.md#orchestration-workspace)

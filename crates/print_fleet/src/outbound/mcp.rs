@@ -161,7 +161,22 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> PrintFleet for McpPrintFlee
         .await
     }
 
-    async fn plan(&self, question: &str) -> Result<String, FleetError> {
+    async fn harness_control(
+        &self,
+        user: &MacroUserIdStr<'static>,
+        query: serde_json::Value,
+    ) -> Result<serde_json::Value, FleetError> {
+        self.reviewer
+            .as_ref()
+            .ok_or_else(|| FleetError::Refused("Control unavailable".into()))?
+            .control(&user.to_string(), query)
+            .await
+    }
+
+    async fn plan(
+        &self,
+        question: &str,
+    ) -> Result<crate::domain::models::PlanningResult, FleetError> {
         self.reviewer
             .as_ref()
             .ok_or_else(|| FleetError::Refused("Planning is disabled".to_owned()))?

@@ -34,8 +34,20 @@ pub trait PrintFleet: Send + Sync + 'static {
         offset: u32,
     ) -> impl Future<Output = Result<GeneratedParts, FleetError>> + Send;
 
+    /// Read scoped routing reports or submit a version-checked operator decision.
+    fn harness_control(
+        &self,
+        _user: &MacroUserIdStr<'static>,
+        _query: serde_json::Value,
+    ) -> impl Future<Output = Result<serde_json::Value, FleetError>> + Send {
+        async { Err(FleetError::Refused("Operator access required".into())) }
+    }
+
     /// Plan work for an authenticated person without calling any connected tools.
-    fn plan(&self, question: &str) -> impl Future<Output = Result<String, FleetError>> + Send;
+    fn plan(
+        &self,
+        question: &str,
+    ) -> impl Future<Output = Result<crate::domain::models::PlanningResult, FleetError>> + Send;
 
     /// Request advice for the person's saved part. No printer action.
     fn review_part(

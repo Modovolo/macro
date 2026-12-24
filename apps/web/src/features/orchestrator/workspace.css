@@ -46,3 +46,34 @@
 .lm-frame .lm-map button[data-state=ready] {color:var(--lm-accent);border-color:var(--lm-accent)}
 .lm-frame .lm-map button[data-state=active] {border-color:#ffbc75;color:#ffbc75}
 .lm-frame .lm-map button[data-state=accepted] {background:var(--lm-accent);color:#101627}
+
+.lm-frame .lm-body {grid-template-columns:minmax(188px,.72fr) minmax(305px,1.45fr) minmax(332px,1.15fr)}
+.lm-frame .lm-queue {display:flex;flex-direction:column;gap:10px;overflow:auto;background:#101a2a;border:1px solid var(--lm-border);border-radius:14px;padding:12px}
+.lm-frame .lm-queue select {flex:none}
+.lm-frame .lm-queue strong {margin-right:auto}
+.lm-frame .lm-item {text-align:left;overflow-wrap:anywhere}
+.lm-frame .lm-item small {display:block;margin:3px 0}
+.lm-frame .lm-item small[data-action=true],.lm-frame .lm-due {color:#ffcb91}
+.lm-frame .lm-task[data-selected=true],.lm-frame button[aria-pressed=true] {border-color:var(--lm-accent);background:#163039}
+.lm-frame input:not([type=checkbox]) {width:100%;min-width:0;border:1px solid var(--lm-border);border-radius:8px;background:#101929;padding:8px;font:inherit;color:inherit}
+.lm-frame .lm-tabs {display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;position:sticky;top:-14px;background:#121c2b;padding:8px 0;z-index:1}
+.lm-frame .lm-tabs button {font-size:12px;padding:6px}
+.lm-frame .lm-menu {display:none}
+.lm-frame .lm-board {overflow-wrap:anywhere;min-width:0}
+.lm-frame .lm-board> :is(input,select,button,textarea,a) {margin:5px 0;display:block}
+.lm-frame .lm-event {border-left:2px solid #426269;padding:8px 12px;display:grid;gap:5px}
+.lm-frame .lm-event button {text-align:left}
+.lm-frame .lm-inbox {font-size:12px;padding:6px}
+@container (max-width:960px) {
+ .lm-frame .lm-body {grid-template-columns:minmax(0,1.1fr) minmax(295px,1fr)}
+ .lm-frame .lm-menu {display:block}
+ .lm-frame .lm-body[data-drawer=false] .lm-queue {display:none}
+ .lm-frame .lm-body[data-drawer=true] {grid-template-columns:minmax(0,1fr)}
+ .lm-frame .lm-body[data-drawer=true] :is(.lm-chat,.lm-board) {display:none}
+}
+@container (max-width:710px) {
+ .lm-frame .lm-body {grid-template-columns:minmax(0,1fr)}
+ .lm-frame header,.lm-frame>.lm-line {flex-wrap:wrap}
+ .lm-frame .lm-line select {flex-basis:85px}
+ .lm-frame .lm-line button {font-size:12px;padding:6px}
+}
