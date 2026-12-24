@@ -172,15 +172,18 @@ export default function Workspace(props: Props) {
     (records, items) => {
       const first =
         records.find((t) => t.id === current().id) ?? records[0] ?? newThread();
+      const sameThread = first.id === current().id;
       const reload =
-        first.id !== current().id ||
+        !sameThread ||
         JSON.stringify(first.messages) !== JSON.stringify(current().messages);
       setThreads([first, ...records.filter((t) => t.id !== first.id)]);
       setTemplates(items);
       if (reload) {
         setContext('');
         setSelected([]);
+        const draft = sameThread ? chat.getDraft() : '';
         chat.load({ messages: first.messages });
+        if (draft) chat.setDraft(draft);
       }
       setLoaded(true);
     },

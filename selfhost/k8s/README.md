@@ -195,7 +195,12 @@ Bun installs from manifests, patches and lockfiles before source is copied.
 This layer can be reused on a warm Docker builder. Across hosted runners,
 Actions caches the proxy's keyed WebAssembly packages and the services
 image's Rust sccache files separately by toolchain. Rust cache storage is
-limited to 2 GB. Cache misses and transfer failures allow a cold build.
+limited to 2 GB. Each image tag has one cache entry per toolchain. Exact
+matches skip export and upload. New tags seed from the latest compatible
+entry. Hosted runners check free space before removing preinstalled tools
+and use fast gzip for registry pushes. Planning and deployment use sparse
+checkouts, so keep the workflow paths aligned with any new files needed by
+the planner, manifests or render scripts. Cache misses and transfer failures allow a cold build.
 Check the compiler statistics and package cache messages in the build log.
 
 ## CI (GitHub Actions on the fork)

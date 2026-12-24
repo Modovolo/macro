@@ -16,6 +16,7 @@ export function Monitor(props: {
   createEffect(() => {
     props.refresh;
     const ctrl = new AbortController();
+    let nextRead = 0;
     let timer: number,
       reading = false,
       dirty = false,
@@ -26,7 +27,7 @@ export function Monitor(props: {
       clearTimeout(timer);
       timer = window.setTimeout(
         () => fireAndForget(read(), 'orchestrator.status'),
-        delay
+        Math.max(delay, nextRead - Date.now())
       );
     }
     async function follow(active: ReturnType<typeof watchAgentSessionLog>) {
@@ -63,9 +64,12 @@ export function Monitor(props: {
         const log = await orchestration.log(props.id, ctrl.signal);
         if (ctrl.signal.aborted) return;
         const result = activity(log);
+        nextRead = Date.now() + 6000;
         failures = 0;
         props.publish(result, '');
         if (result.terminal) {
+          ctrl.abort();
+          clearTimeout(timer);
           watch?.stop();
           watch = undefined;
           return;
@@ -76,7 +80,8 @@ export function Monitor(props: {
         watch?.stop();
         watch = undefined;
         props.publish(undefined, 'Session unavailable · Check Agents');
-        schedule(Math.min(60000, 3000 * 2 ** failures++));
+        nextRead = Date.now() + Math.min(60000, 3000 * 2 ** failures++);
+        schedule(0);
       } finally {
         reading = false;
         if (dirty) schedule(250);

@@ -78,7 +78,7 @@ kubectl -n $NS wait --for=condition=complete job/macro-init --timeout="${JOB_TIM
 for d in $(kubectl -n $NS get deploy -o jsonpath='{range .items[?(@.status.unavailableReplicas)]}{.metadata.name}{"\n"}{end}'); do
   kubectl -n $NS rollout restart "deploy/$d"
 done
-for r in $(kubectl -n $NS get deploy,statefulset -o name); do
-  kubectl -n $NS rollout status "$r" --timeout="${ROLLOUT_TIMEOUT:-15m}"
-done
+# Check independent rollouts concurrently and propagate every failure.
+kubectl -n "$NS" get deploy,statefulset -o name |
+  xargs -r -n 1 -P 6 kubectl -n "$NS" rollout status --timeout="${ROLLOUT_TIMEOUT:-15m}"
 echo "Deployment complete"

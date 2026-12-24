@@ -28,7 +28,10 @@ build() { # name dockerfile context [extra args...]
     return
   fi
   local out=--load
-  [ "$PUSH" = 1 ] && out=--push
+  if [ "$PUSH" = 1 ]; then
+    # Fast gzip keeps standard image layers while reducing export CPU time.
+    out=--output=type=image,push=true,compression=gzip,compression-level=1
+  fi
   if [[ "$name" == services || "$name" == proxy ]]; then
     python3 "$HERE/dependencies.py" "$manifests"
     set -- "$@" --build-context "manifests=$manifests"

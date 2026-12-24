@@ -1,4 +1,5 @@
 import { withAuth } from '@components/app/split-layout/split-router/app-route-shell';
+import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { orchestration } from '@queries/orchestration';
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
@@ -98,6 +99,15 @@ const routes = (map: Record<string, string>) =>
     .map(([workflow, tier]) => workflow + ' → ' + tier)
     .join(' · ');
 export const HarnessRouteView = withAuth(() => {
+  const viewer = useUserId();
+  return (
+    <Show when={viewer()} keyed>
+      {(_owner) => <HarnessReport />}
+    </Show>
+  );
+});
+
+function HarnessReport() {
   const [apps, setApps] = createSignal<string[]>([]);
   const [name, setName] = createSignal('');
   const [tab, setTab] = createSignal('Overview');
@@ -536,4 +546,4 @@ export const HarnessRouteView = withAuth(() => {
       </Show>
     </main>
   );
-});
+}
