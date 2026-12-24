@@ -197,6 +197,17 @@ export const cognitionApiServiceClient = {
       { method: 'GET', signal }
     );
   },
+  harness<T extends object>(
+    request: Record<string, unknown>,
+    signal: AbortSignal
+  ) {
+    return fetchWithToken<T>(`${dcsHost}/orchestration/harness`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+  },
   planWork(question: string, signal: AbortSignal) {
     return fetchWithToken<PartReview>(`${dcsHost}/orchestration/plan`, {
       method: 'POST',

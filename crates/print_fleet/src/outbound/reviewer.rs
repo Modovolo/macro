@@ -18,6 +18,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Reviewer {
     client: Client<HttpsConnector<HttpConnector>, Full<Bytes>>,
+    operators: std::collections::HashMap<String, String>,
     planning_enabled: bool,
     endpoint: Uri,
     key: String,
@@ -80,11 +81,53 @@ impl Reviewer {
             .build(connector);
         Ok(Some(Self {
             client,
+            operators: read("operators.json")
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default(),
             // Enabling saved-part review alone must not extend model access to every person.
             planning_enabled: read("planning-enabled").is_ok_and(|s| s.trim() == "true"),
             endpoint,
             key,
         }))
+    }
+
+    pub(super) async fn control(&self, user: &str, query: Value) -> Result<Value, FleetError> {
+        let denied = || FleetError::Refused("Operator access required".into());
+        let key = self
+            .operators
+            .get(user)
+            .filter(|k| k.len() >= 32 && **k != self.key)
+            .ok_or_else(denied)?;
+        self.report("/v1/harness/admin", key, query).await
+    }
+
+    async fn report(&self, path: &str, key: &str, query: Value) -> Result<Value, FleetError> {
+        let failed =
+            || FleetError::Unavailable(report!("Control service unavailable").into_dynamic());
+        let mut parts = self.endpoint.clone().into_parts();
+        parts.path_and_query = Some(path.parse().map_err(|_| failed())?);
+        let req = Request::post(Uri::from_parts(parts).map_err(|_| failed())?)
+            .header("authorization", format!("Bearer {key}"))
+            .header("content-type", "application/json")
+            .body(Full::new(Bytes::from(query.to_string())))
+            .map_err(|_| failed())?;
+        tokio::time::timeout(Duration::from_secs(8), async {
+            let response = self.client.request(req).await.map_err(|_| failed())?;
+            if !response.status().is_success() {
+                return Err(FleetError::Refused(
+                    "Access denied or checks changed. Refresh the report.".into(),
+                ));
+            }
+            let bytes = Limited::new(response.into_body(), 1024 * 1024)
+                .collect()
+                .await
+                .map_err(|_| failed())?
+                .to_bytes();
+            serde_json::from_slice(&bytes).map_err(|_| failed())
+        })
+        .await
+        .map_err(|_| failed())?
     }
 
     pub(super) async fn review(
@@ -124,20 +167,43 @@ impl Reviewer {
             .header("x-harness-session", Uuid::new_v4().to_string())
             .body(Full::new(Bytes::from(payload)))
             .map_err(|_| failed())?;
-        let answer: Answer = tokio::time::timeout(Duration::from_secs(90), async {
+        let (answer, trace) = tokio::time::timeout(Duration::from_secs(90), async {
             let response = self.client.request(req).await.map_err(|_| failed())?;
             if !response.status().is_success() {
                 return Err(failed());
             }
+            let trace = response
+                .headers()
+                .get("x-harness-trace-id")
+                .and_then(|h| h.to_str().ok())
+                .map(str::to_owned);
             let bytes = Limited::new(response.into_body(), 256 * 1024)
                 .collect()
                 .await
                 .map_err(|_| failed())?
                 .to_bytes();
-            serde_json::from_slice(&bytes).map_err(|_| failed())
+            serde_json::from_slice::<Answer>(&bytes)
+                .map(|a| (a, trace))
+                .map_err(|_| failed())
         })
         .await
         .map_err(|_| failed())??;
+        if let Some(id) = trace {
+            let valid = answer
+                .choices
+                .first()
+                .is_some_and(|c| c.finish_reason == "stop" && !c.message.content.trim().is_empty());
+            let result = if valid { "delivered" } else { "rejected" };
+            let _ = tokio::time::timeout(
+                Duration::from_secs(2),
+                self.report(
+                    "/v1/harness/outcomes",
+                    &self.key,
+                    json!({"id":id,"result":result}),
+                ),
+            )
+            .await;
+        }
         answer
             .choices
             .into_iter()

@@ -389,6 +389,14 @@ export default function Workspace(props: Props) {
       </Show>
       <header class="lm-line">
         <strong>Orchestrator</strong>
+        <button
+          type="button"
+          onClick={() =>
+            fireAndForget(navigate('/harness'), 'orchestrator.harness')
+          }
+        >
+          Harness
+        </button>
         <Show when={!props.full}>
           <button
             type="button"

@@ -367,6 +367,7 @@ spec:
             sources:
               - configMap: {name: large-marg-macro, optional: true}
               - secret: {name: large-marg-macro, optional: true}
+              - secret: {name: large-marg-control, optional: true, items: [{key: operators.json, path: operators.json}]}
         - {name: state, persistentVolumeClaim: {claimName: agent-git-repos}}
 ---
 apiVersion: v1

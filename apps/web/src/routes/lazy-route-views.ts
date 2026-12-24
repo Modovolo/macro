@@ -139,6 +139,10 @@ export const FleetRouteView = lazyNamed(
   () => import('@app/features/fleet/fleet'),
   'FleetRouteView'
 );
+export const HarnessRouteView = lazyNamed(
+  () => import('@app/features/harness/page'),
+  'HarnessRouteView'
+);
 export const OrchestratorRouteView = lazyNamed(
   () => import('@app/features/orchestrator/route'),
   'OrchestratorRouteView'

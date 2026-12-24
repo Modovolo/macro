@@ -128,6 +128,7 @@ def deployment(name, image, command, ports, health):
             "            sources:",
             "              - configMap: {name: large-marg-macro, optional: true}",
             "              - secret: {name: large-marg-macro, optional: true}",
+            "              - secret: {name: large-marg-control, optional: true, items: [{key: operators.json, path: operators.json}]}",
         ]
     if mounts:
         out += ["          volumeMounts:", *mounts, "      volumes:", *vols]

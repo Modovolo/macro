@@ -66,6 +66,10 @@ where
 {
     Router::new()
         .route(
+            "/orchestration/harness",
+            post(harness_control::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
             "/orchestration/plan",
             post(plan_work::<F, Auth>).layer(axum::extract::DefaultBodyLimit::max(65536)),
         )
@@ -364,6 +368,19 @@ pub struct PartReview {
 pub struct PlanningRequest {
     /// A question with optional conversation and app context, at most 48,000 bytes.
     pub question: String,
+}
+
+#[tracing::instrument(skip_all, err)]
+async fn harness_control<F: PrintFleet, Auth: MacroAuthorizationService>(
+    State(state): State<FleetRouterState<F, Auth>>,
+    Person(user): Person,
+    Json(query): Json<serde_json::Value>,
+) -> Result<impl IntoResponse, FleetHttpError> {
+    let report = state.fleet.harness_control(&user, query).await?;
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(report),
+    ))
 }
 
 #[utoipa::path(post,path="/orchestration/plan",tag="orchestration",operation_id="plan_work",request_body=PlanningRequest,responses((status=200,body=PartReview),(status=409,body=ErrorResponse),(status=502,body=ErrorResponse)))]
