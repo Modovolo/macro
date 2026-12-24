@@ -45,9 +45,14 @@ mkdir -p overlays/.deploy
 
 echo "Deploying images"
 echo "$map"
+# Catch missing overlay inputs before removing the existing initialization job.
+rendered=$(mktemp)
+trap 'rm -f "$rendered"' EXIT
+kubectl kustomize --load-restrictor LoadRestrictionsNone overlays/.deploy > "$rendered"
+test -s "$rendered"
 # Jobs are immutable, and macro-init must re-run on every upgrade (migrations).
 kubectl -n $NS delete job macro-init --ignore-not-found --wait=true
-kubectl kustomize --load-restrictor LoadRestrictionsNone overlays/.deploy | kubectl apply -f -
+kubectl apply -f "$rendered"
 
 # A StatefulSet never replaces a pod that isn't Ready, so one that crash-loops on
 # an old revision would block its own fix. Delete those; they come back updated.
