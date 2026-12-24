@@ -156,7 +156,9 @@ class ImagePlan(unittest.TestCase):
     def test_services_compiler_retry(self):
         script = Path(__file__).parent / "services/compile.sh"
         for tool in ("rustc", "sccache"):
-            (self.root / tool).symlink_to("/bin/true")
+            stub = self.root / tool
+            stub.write_text("#!/bin/sh\nexit 0\n")
+            stub.chmod(0o755)
         cargo = self.root / "cargo"
         cargo.write_text("""#!/bin/bash
 echo "$RUSTC_WRAPPER $*" >> calls
