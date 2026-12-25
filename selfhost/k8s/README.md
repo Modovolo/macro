@@ -13,6 +13,20 @@ accepts anyone. **That is why the whole host sits behind the Keycloak gate
 (Envoy OIDC, `SecurityPolicy macro-login` in `base/gateway.yaml`)**. Never remove it. Call links
 (`/dss/call/join/<token>`) and the separately authenticated Gmail Pub/Sub webhook skip it.
 
+## Checking the login gate
+
+Run `python3 selfhost/k8s/ci/check_oidc.py` with an HTTP/2 build of curl.
+A fresh navigation should redirect to sign-in. Unauthenticated background
+requests with browser fetch metadata and WebSocket upgrades should return
+401 without creating login cookies. As with the daemon in `c1bb160aca5`,
+these requests cannot complete an interactive redirect.
+
+Repeated redirects leave nonce and PKCE cookies that can exhaust Envoy's
+HTTP/2 header limit (`http2.too_many_headers`). If a browser is already
+affected, close all tabs for this host and wait ten minutes for old cookies
+to expire, or clear site data for this host. Start again from the home page.
+New sign-in attempts have five minutes to complete.
+
 ## Layout
 
 Branches on the fork:

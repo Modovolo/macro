@@ -227,6 +227,18 @@ spec:
       name: macro-oidc
     scopes: [openid, profile, email]
     redirectURL: https://macro.modovolo.com/oauth2/callback
+    # Only navigations can finish interactive sign-in. Each abandoned flow
+    # leaves nonce and PKCE cookies, which can exhaust HTTP/2 header slots.
+    denyRedirect:
+      headers:
+        - name: sec-fetch-mode
+          type: RegularExpression
+          value: "^(cors|no-cors|same-origin|websocket)$"
+        - name: upgrade
+          type: Exact
+          value: websocket
+    csrfTokenTTL: 300s
+    codeVerifierTTL: 300s
     # Not Envoy's default (/logout), which could shadow an app path.
     logoutPath: /oauth2/sign_out
     refreshToken: true
