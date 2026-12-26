@@ -81,8 +81,10 @@ impl PrintFleet for RefusingFleet {
 
     async fn plan(
         &self,
+        user: &MacroUserIdStr<'static>,
         question: &str,
     ) -> Result<crate::domain::models::PlanningResult, FleetError> {
+        assert_eq!(user.to_string(), "macro|owner@example.com");
         Ok(crate::domain::models::PlanningResult {
             advice: question.to_owned(),
             ..Default::default()

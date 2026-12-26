@@ -88,13 +88,18 @@ Allow up to 4 MiB for PUT. The service checks due reviews every 15 seconds
 using PostgreSQL row locks. Existing session log subscriptions carry live
 events. No additional public listener or Core credentials are required.
 
-Planning uses the same
-private Core transport as saved part reviews. Set both `enabled` and
-`planning-enabled` to the string `true` in the `large-marg-macro` ConfigMap
-and restart the agent service. Missing or false `planning-enabled` leaves
-saved part reviews independent. Enabling planning allows every signed-in
-person to request a Core inference without a Fleet connection. Program
-tokens are refused. Scope the rollout and model budget accordingly.
+Planning uses the private Core transport for saved part reviews. Keep
+`enabled` set to `true` in the `large-marg-macro` ConfigMap. For a scoped
+rollout, store a JSON array of canonical lowercase Macro user IDs (including
+the `macro|` prefix) in the `planning-users.json` key of the existing
+`large-marg-macro` Secret. Keep the private roster out of source control.
+Set `planning-enabled` to the string `allowlist` in the ConfigMap and
+restart the agent service after any change. Missing or invalid rosters
+deny planning in this mode. Test both a listed and an unlisted login.
+
+Missing or false `planning-enabled` disables planning. The legacy string
+`true` grants every signed-in person inference access regardless of the
+roster. Program tokens are always refused. Operator grants are independent.
 
 Open `/orchestrator` from the signed-in navigation or use the **LM** tab
 at the right edge. Ask for a two-step plan, inspect the proposed recipient

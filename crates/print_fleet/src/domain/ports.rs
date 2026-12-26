@@ -46,6 +46,7 @@ pub trait PrintFleet: Send + Sync + 'static {
     /// Plan work for an authenticated person without calling any connected tools.
     fn plan(
         &self,
+        user: &MacroUserIdStr<'static>,
         question: &str,
     ) -> impl Future<Output = Result<crate::domain::models::PlanningResult, FleetError>> + Send;
 

@@ -19,9 +19,32 @@ use uuid::Uuid;
 pub struct Reviewer {
     client: Client<HttpsConnector<HttpConnector>, Full<Bytes>>,
     operators: std::collections::HashMap<String, String>,
-    planning_enabled: bool,
+    planning: Planning,
     endpoint: Uri,
     key: String,
+}
+
+#[derive(Clone)]
+enum Planning {
+    All,
+    Selected(std::collections::HashSet<String>),
+}
+
+impl Planning {
+    fn load(mode: &str, users: &str) -> Self {
+        match mode.trim() {
+            "true" => Self::All,
+            "allowlist" => Self::Selected(serde_json::from_str(users).unwrap_or_default()),
+            _ => Self::Selected(Default::default()),
+        }
+    }
+
+    fn permits(&self, user: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected(users) => users.contains(user),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -93,7 +116,10 @@ impl Reviewer {
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default(),
             // Enabling saved-part review alone must not extend model access to every person.
-            planning_enabled: read("planning-enabled").is_ok_and(|s| s.trim() == "true"),
+            planning: Planning::load(
+                &read("planning-enabled").unwrap_or_default(),
+                &read("planning-users.json").unwrap_or_default(),
+            ),
             endpoint,
             key,
         }))
@@ -151,9 +177,10 @@ impl Reviewer {
 
     pub(super) async fn plan(
         &self,
+        user: &str,
         question: &str,
     ) -> Result<crate::domain::models::PlanningResult, FleetError> {
-        if !self.planning_enabled {
+        if !self.planning.permits(user) {
             return Err(FleetError::Refused("Planning is disabled".to_owned()));
         }
         self.complete(json!({
@@ -294,5 +321,27 @@ mod test {
                 .to_string()
                 .contains("[1,2,3]")
         );
+    }
+}
+
+#[cfg(test)]
+mod planning_tests {
+    use super::Planning;
+
+    #[test]
+    fn scoped_planning_requires_an_exact_authenticated_identity() {
+        let person = "macro|owner@example.com";
+        let users = r#"["macro|owner@example.com"]"#;
+        let scoped = Planning::load("allowlist\n", users);
+        assert!(scoped.permits(person));
+        assert!(!scoped.permits("macro|other@example.com"));
+        assert!(!scoped.permits("owner@example.com"));
+        for invalid in ["", "null", "[]", "*", r#"["macro|owner@example.com",null]"#] {
+            assert!(!Planning::load("allowlist", invalid).permits(person));
+        }
+        for disabled in ["", "false", "unknown"] {
+            assert!(!Planning::load(disabled, users).permits(person));
+        }
+        assert!(Planning::load("true", "").permits(person));
     }
 }

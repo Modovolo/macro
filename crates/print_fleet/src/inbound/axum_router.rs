@@ -387,13 +387,13 @@ async fn harness_control<F: PrintFleet, Auth: MacroAuthorizationService>(
 /// Suggest a plan. No user credentials or executable tools are forwarded to the model.
 pub async fn plan_work<F: PrintFleet, Auth: MacroAuthorizationService>(
     State(state): State<FleetRouterState<F, Auth>>,
-    Person(_user): Person,
+    Person(user): Person,
     Json(input): Json<PlanningRequest>,
 ) -> Result<impl IntoResponse, FleetHttpError> {
     if input.question.trim().is_empty() || input.question.len() > 48000 {
         return Err(FleetError::Refused("Invalid planning input".to_owned()).into());
     }
-    let advice = state.fleet.plan(&input.question).await?;
+    let advice = state.fleet.plan(&user, &input.question).await?;
     Ok((
         [(axum::http::header::CACHE_CONTROL, "private, no-store")],
         Json(advice),
