@@ -1,4 +1,9 @@
 export function isEditableInput(target: Element | undefined | null) {
+  // The document sees the shadow host when the chat composer has focus.
+  while (target?.shadowRoot?.activeElement) {
+    if (target.hasAttribute('data-keyboard-input')) return true;
+    target = target.shadowRoot.activeElement;
+  }
   if (!target) return false;
   // Composite editors (such as a spreadsheet grid between cell edits) own
   // typing/navigation even though they are not native text inputs.

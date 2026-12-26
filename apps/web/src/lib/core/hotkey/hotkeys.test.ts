@@ -262,3 +262,45 @@ describe("shift+tab reported as key 'Unidentified'", () => {
     expect(keyDownHandler).toHaveBeenCalledTimes(1);
   });
 });
+
+test('typing o inside a shadow editor leaves focus in the composer', () => {
+  const keyDownHandler = vi.fn(() => true);
+  createRoot((dispose) => {
+    disposers.push(dispose);
+    useHotKeyRoot();
+    registerHotkey({
+      scopeId: 'global',
+      hotkey: 'o',
+      description: 'Open',
+      keyDownHandler,
+    });
+  });
+
+  const host = document.body.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const draft = shadow.appendChild(document.createElement('textarea'));
+  const press = (target: EventTarget) => {
+    for (const type of ['keydown', 'keyup']) {
+      target.dispatchEvent(
+        new KeyboardEvent(type, {
+          key: 'o',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+    }
+  };
+  try {
+    draft.focus();
+    expect(document.activeElement).toBe(host);
+    press(draft);
+    expect(keyDownHandler).not.toHaveBeenCalled();
+    expect(shadow.activeElement).toBe(draft);
+    draft.blur();
+    press(document);
+    expect(keyDownHandler).toHaveBeenCalledTimes(1);
+  } finally {
+    host.remove();
+  }
+});
