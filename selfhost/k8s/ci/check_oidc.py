@@ -41,6 +41,7 @@ def check(path, mode, status, upgrade=False):
 if __name__ == "__main__":
     check("/", "navigate", 302)
     check("/harness", "navigate", 302)
+    check("/app/manifest.json", "cors", 401)
     for mode in ("cors", "no-cors", "same-origin", "websocket"):
         check("/dss/", mode, 401)
     check("/websocket", "upgrade", 401, upgrade=True)

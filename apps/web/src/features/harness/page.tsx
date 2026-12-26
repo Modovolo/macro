@@ -133,7 +133,23 @@ function HarnessReport() {
           { action: 'list' },
           signal
         );
-        if (result.isErr() || !result.value.names.length) throw Error();
+        if (result.isErr()) {
+          if (
+            result.error.some(
+              (e) => e.code === 'CONFLICT' || e.code === 'FORBIDDEN'
+            )
+          ) {
+            setError(
+              'Operator access could not be verified. Ask an administrator to check your Macro login and Core operator grant, then refresh.'
+            );
+            return;
+          }
+          throw Error();
+        }
+        if (!result.value.names.length) {
+          setError('No applications are assigned to this operator.');
+          return;
+        }
         setApps(result.value.names);
         setName(result.value.names[0]);
       }
