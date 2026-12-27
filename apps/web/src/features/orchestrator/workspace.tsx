@@ -242,6 +242,7 @@ export default function Workspace(props: Props) {
           Use in chat context
         </button>
         <select
+          data-owns-keyboard=""
           aria-label="Handoff destination"
           onChange={(e) => setTarget(e.currentTarget.value)}
           value={target()}
@@ -528,6 +529,7 @@ export default function Workspace(props: Props) {
           }
         >
           <select
+            data-owns-keyboard=""
             aria-label="Assign agent"
             value={task().bot}
             onChange={(e) => update(p.id, { bot: e.currentTarget.value })}
@@ -552,6 +554,7 @@ export default function Workspace(props: Props) {
         <details open={editing() || focus() === p.id}>
           <summary>Agent instructions</summary>
           <textarea
+            data-owns-keyboard=""
             aria-label="Agent instructions"
             rows={5}
             maxLength={6000}
@@ -711,6 +714,7 @@ export default function Workspace(props: Props) {
           Queue
         </button>
         <select
+          data-owns-keyboard=""
           aria-label="Conversation"
           disabled={locked()}
           value={current().id}
@@ -775,6 +779,7 @@ export default function Workspace(props: Props) {
             </button>
           </Show>
           <input
+            data-owns-keyboard=""
             type="search"
             aria-label="Search workflows"
             placeholder="Find a workflow"
@@ -782,6 +787,7 @@ export default function Workspace(props: Props) {
             onInput={(e) => setSearch(e.currentTarget.value)}
           />
           <select
+            data-owns-keyboard=""
             aria-label="Queue filter"
             value={filter()}
             onChange={(e) => setFilter(e.currentTarget.value)}
@@ -884,6 +890,7 @@ export default function Workspace(props: Props) {
               </For>
             </div>
             <textarea
+              data-owns-keyboard=""
               aria-label="Context for next message"
               placeholder="Add details or paste a verified result for the next request"
               maxLength={6000}
@@ -891,7 +898,8 @@ export default function Workspace(props: Props) {
               onInput={(e) => setContext(e.currentTarget.value)}
             />
           </details>
-          <div class="lm-messages" ref={root} />
+          {/* Shadow DOM retargets composer keystrokes to the chat host. */}
+          <div class="lm-messages" data-owns-keyboard="" ref={root} />
           <small>
             {sync.status()} · Macro account. Core sends your message, recent
             chat, agent names, task titles and status, selected app names and
@@ -1116,6 +1124,7 @@ export default function Workspace(props: Props) {
           <Show when={view() === 'Context'}>
             <h3>Conversation</h3>
             <input
+              data-owns-keyboard=""
               placeholder="Workflow name"
               aria-label="Workflow name"
               maxlength={160}
@@ -1138,6 +1147,7 @@ export default function Workspace(props: Props) {
             <h3>Pinned context</h3>
             <p>Sent with every planning request. Keep credentials out.</p>
             <textarea
+              data-owns-keyboard=""
               rows={4}
               aria-label="Pinned context"
               maxlength={6000}

@@ -97,6 +97,7 @@ export function Schedules(props: {
         approvals. Remove private data from prompts before saving.
       </p>
       <input
+        data-owns-keyboard=""
         placeholder="Template name"
         aria-label="Template name"
         maxlength={160}
@@ -106,12 +107,14 @@ export function Schedules(props: {
       <label>
         Optional first review · local time
         <input
+          data-owns-keyboard=""
           type="datetime-local"
           value={date()}
           onInput={(e) => setDate(e.currentTarget.value)}
         />
       </label>
       <select
+        data-owns-keyboard=""
         aria-label="Repeat"
         value={cadence()}
         disabled={!date()}
@@ -226,12 +229,14 @@ export function Artifacts(props: {
         and measurements can be attached.
       </p>
       <input
+        data-owns-keyboard=""
         aria-label="Project ID"
         placeholder="Project ID"
         value={project()}
         onInput={(e) => setProject(e.currentTarget.value)}
       />
       <input
+        data-owns-keyboard=""
         aria-label="Entry ID"
         placeholder="Entry ID"
         value={entry()}
