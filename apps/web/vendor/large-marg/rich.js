@@ -67,26 +67,84 @@ export function recommendations(reply, cards, options, context, valid) {
   }
 }
 
+// Only a trusted host event can open a card. Never interpret model text as a decision.
 export async function approve(reply, event, handler, signal) {
-  if (!handler || typeof event.id !== "string" || !event.id || !event.name)
-    throw Error("This tool request needs a host approval handler.");
-  const box = node(reply,"div","","card");
+  if (signal.aborted) return false;
+  const {id, name, summary, expires_at: deadline} = event;
+  if (typeof id !== "string" || !id.trim() || typeof name !== "string" || !name.trim() ||
+      (deadline != null && !Number.isSafeInteger(deadline)))
+    throw Error("Invalid approval request.");
+  const box = node(reply,"div","","card approval");
   box.setAttribute("role","group");
-  node(box,"strong","Allow "+event.name+"?");
-  node(box,"pre",JSON.stringify(event.arguments ?? {},null,2));
+  box.setAttribute("aria-label","Confirm action");
+  const label = node(box,"small","Confirmation required");
+  node(box,"strong",name);
+  if (typeof summary === "string" && summary.trim()) node(box,"p",summary);
+  if (event.arguments != null) node(box,"pre",JSON.stringify(event.arguments,null,2));
+  const state = node(box,"small","");
+  state.setAttribute("role","status");
+  if (!handler) {
+    label.textContent = "Unavailable";
+    state.textContent = "Confirmation unavailable in this chat. Nothing sent.";
+    return false;
+  }
+  if (deadline != null) state.textContent = "Confirm by " + new Date(deadline).toLocaleTimeString();
   const buttons = node(box,"div","","choices");
   const decision = await new Promise(resolve => {
-    const cancel = () => resolve(null);
+    let timer, settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort",cancel);
+      buttons.remove();
+      resolve(deadline != null && Date.now() >= deadline ? null : value);
+    }
+    const cancel = () => finish(null);
     signal.addEventListener("abort",cancel,{once:true});
-    for (const [label,approved] of [["Deny",false],["Approve once",true]]) {
-      node(buttons,"button",label).onclick = () => {
-        signal.removeEventListener("abort",cancel);
-        buttons.remove();
-        resolve(approved);
-      };
+    for (const [label,approved] of [["Cancel",false],["Confirm",true]]) {
+      const button = node(buttons,"button",label);
+      button.type = "button";
+      button.onclick = () => finish(approved);
+    }
+    if (deadline != null) {
+      function checkExpiry() {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) cancel();
+        else timer = setTimeout(checkExpiry,Math.min(remaining,2147483647));
+      }
+      checkExpiry();
     }
   });
-  if (signal.aborted || decision === null) return;
-  await handler(event,{approved:decision,signal});
-  if (!signal.aborted) node(box,"small",decision?"Approved once":"Denied");
+  label.textContent = "Action review";
+  if (signal.aborted || decision === null) {
+    state.textContent = signal.aborted ? "Stopped." : "Request expired. Nothing sent.";
+    return false;
+  }
+  state.textContent = decision ? "Confirming…" : "Cancelling…";
+  try {
+    const result = await handler(event,{approved:decision,signal});
+    if (!signal.aborted) state.textContent = result?.message || (decision ? "Confirmed" : "Cancelled");
+    return !signal.aborted;
+  } catch {
+    if (!signal.aborted) state.textContent = "Could not verify the result. Check the current state before trying again.";
+    return false;
+  }
+}
+
+// The host configures a fixed same-origin route. Never take a URL or action arguments from the event.
+export function approvalHandler(endpoint, request = globalThis.fetch) {
+  if (typeof endpoint !== "string" || !/^\/(?![\/\\])/.test(endpoint) || /[\x00-\x1f]/.test(endpoint))
+    throw Error("Use a same-origin approval path.");
+  return async ({id,conversation_id},{approved,signal}) => {
+    const response = await request(endpoint, {
+      method:"POST", credentials:"same-origin", mode:"same-origin", redirect:"error",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id,conversation_id,approved}), signal
+    });
+    if (!response.ok) throw Error("Approval failed.");
+    const result = await response.json();
+    if (typeof result?.message !== "string" || !result.message.trim()) throw Error("Missing decision result.");
+    return result;
+  };
 }

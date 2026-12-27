@@ -68,6 +68,11 @@ pre code {padding:0}
 pre .keyword {color:#c6a7ff}
 .card {margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:10px;white-space:normal}
 .card p {margin:6px 0}
+.approval {overflow-wrap:anywhere;border-inline-start:3px solid var(--accent)}
+.approval strong,.approval small {display:block;margin:4px 0}
+.approval p,.approval small {white-space:pre-wrap;text-transform:none;letter-spacing:normal}
+.approval .choices {margin-top:12px;flex-wrap:wrap;justify-content:flex-end}
+.approval button:last-child {background:var(--accent);color:#101624}
 section:has(.game) > :not(header,.game) {display:none}
 .game {display:flex;flex:1;min-height:0;flex-direction:column;gap:8px;padding:10px;background:#0c1231;color:white}
 .game > div {display:flex;gap:8px;align-items:center}

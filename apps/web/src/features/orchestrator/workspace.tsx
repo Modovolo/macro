@@ -1197,23 +1197,12 @@ function Session(props: {
         </Show>
         <For each={live()?.approvals}>
           {(a) => (
-            <div class="lm-approval">
+            <div class="lm-approval" role="group" aria-label="Confirm action">
+              <small>Confirmation required</small>
               <b>
-                {a.serverName} · {a.toolName}
+                Run {a.toolName} once on {a.serverName}?
               </b>
               <pre>{JSON.stringify(a.arguments, null, 2)}</pre>
-              <button
-                type="button"
-                disabled={pending()}
-                onClick={() =>
-                  fireAndForget(
-                    answer(a.approvalId, 'approve'),
-                    'orchestrator.approve'
-                  )
-                }
-              >
-                Approve once
-              </button>
               <button
                 type="button"
                 disabled={pending()}
@@ -1224,7 +1213,19 @@ function Session(props: {
                   )
                 }
               >
-                Deny
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending()}
+                onClick={() =>
+                  fireAndForget(
+                    answer(a.approvalId, 'approve'),
+                    'orchestrator.approve'
+                  )
+                }
+              >
+                Confirm
               </button>
             </div>
           )}

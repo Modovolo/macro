@@ -1,4 +1,4 @@
-import {renderReply, recommendations, approve} from "./rich.js";
+import {renderReply, recommendations, approve, approvalHandler} from "./rich.js";
 import {setupDock} from "./dock.js";
 import {createTransport} from "./transport.js";
 import {mountGame} from "./game.js";
@@ -7,6 +7,8 @@ export {createTransport};
 
 export function mountChat(container, options = {}) {
   const features = options.features ?? {};
+  const onApproval = options.onApproval ?? (options.approvalEndpoint
+    ? approvalHandler(options.approvalEndpoint, options.fetch) : undefined);
   const transport = options.transport ?? createTransport(options);
   const document = container.ownerDocument;
   const host = document.createElement("div");
@@ -238,10 +240,17 @@ export function mountChat(container, options = {}) {
           if (approvals.has(event.id)) throw Error("Duplicate tool approval request.");
           approvals.add(event.id);
           status.textContent = "Awaiting approval";
-          const decision = approve(reply,event,options.onApproval,signal);
+          const decision = approve(reply,event,onApproval,signal);
           log.scrollTop = log.scrollHeight;
-          await decision;
+          const recorded = await decision;
           if (active !== turn) return false;
+          if (!recorded) {
+            // Do not consume a continuation after an expired or unverified decision.
+            controller.abort();
+            format(body,content);
+            idle();
+            return false;
+          }
           status.textContent = "Thinking…";
         } else if (event.type === "recommendations" && (options.renderers?.recommendations || !options.onEvent)) {
           await cards(reply,event.cards,signal);
