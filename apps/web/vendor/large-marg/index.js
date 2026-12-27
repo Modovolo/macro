@@ -208,7 +208,7 @@ export function mountChat(container, options = {}) {
     log.setAttribute("aria-busy", "true");
     log.scrollTop = log.scrollHeight;
     const approvals = new Set();
-    let content = "", done, follow = true;
+    let content = "", done, follow = true, fenced = false, preview;
     try {
       const events = transport({message, reference, conversationId, context: structuredClone(context),
         history: history.slice(-20), signal: controller.signal});
@@ -219,7 +219,19 @@ export function mountChat(container, options = {}) {
         if (event.type === "error") throw Error(event.message);
         if (event.type === "text") {
           content += event.text;
-          body.append(document.createTextNode(event.text));
+          if (features.markdown !== false && !fenced)
+            fenced = /(?:`{3}|~{3})/.test(content.slice(-event.text.length - 2));
+          if (!fenced) body.append(document.createTextNode(event.text));
+          else if (!preview) {
+            // Coalesce deltas. Highlighting and copy controls wait for the final text.
+            preview = setTimeout(() => {
+              preview = undefined;
+              if (active !== turn) return;
+              const stick = log.scrollHeight - log.clientHeight - log.scrollTop < 64;
+              renderReply(body, content, true);
+              if (stick) log.scrollTop = log.scrollHeight;
+            }, 80);
+          }
           status.textContent = "Responding…";
         } else if (event.type === "approval") {
           if (features.approvals === false) throw Error("Tool approvals disabled.");
@@ -258,6 +270,8 @@ export function mountChat(container, options = {}) {
       alert.textContent = error.message || "Unable to send message.";
       options.onError?.(error);
       return false;
+    } finally {
+      clearTimeout(preview);
     }
     format(body,content);
     if (follow) log.scrollTop = log.scrollHeight;

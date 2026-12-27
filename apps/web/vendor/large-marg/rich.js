@@ -34,22 +34,22 @@ function highlight(code, text) {
   code.append(text.slice(start));
 }
 
-export function renderReply(body, text) {
+export function renderReply(body, text, streaming = false) {
   body.className = "markdown";
   try {
-    body.replaceChildren(renderMarkdown(text,body.ownerDocument));
+    body.replaceChildren(renderMarkdown(text,body.ownerDocument,!streaming));
     for (const pre of body.querySelectorAll("pre")) {
       const code = pre.querySelector("code");
       const raw = code.textContent;
       const bar = body.ownerDocument.createElement("div");
       bar.className = "codebar";
       node(bar,"small",pre.dataset.language || "Code");
-      copy(bar,raw,"Copy code");
+      if (!streaming) copy(bar,raw,"Copy code");
       pre.before(bar);
-      highlight(code,raw);
+      if (!streaming) highlight(code,raw);
     }
   } catch { body.textContent = text; }
-  if (text) copy(body,text,"Copy response");
+  if (text && !streaming) copy(body,text,"Copy response");
 }
 
 export function recommendations(reply, cards, options, context, valid) {

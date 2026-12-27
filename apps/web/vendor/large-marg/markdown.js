@@ -5,7 +5,9 @@
 // unordered lists (nested by indentation), blockquotes, tables and rules. Rendering a partial
 // message (while it streams) is safe: an unclosed fence runs to the end.
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w+#.-]*)(?:[ \t]+[^`~]*)?$/;
+const END_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+const INDENT = /^(?: {4}|\t)/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}>\s?(.*)$/;
@@ -21,9 +23,42 @@ const startsBlock = (lines, index) => {
   return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line) || isTableStart(lines, index);
 };
 
-export function renderMarkdown(text, document) {
+// Only infer code for a whole, recognizable answer. Never rewrite the transcript.
+export function codeLanguage(text) {
+  const value = text.trim();
+  if (!value || /^ {0,3}(?:`{3,}|~{3,})/m.test(value)) return "";
+  if (/^[\[{]/.test(value)) {
+    try { JSON.parse(value); return "json"; } catch { return ""; }
+  }
+  if (/\n(?:[A-Z][a-z]+ |#{1,6} |[-*] |\*\*)/.test(value)) return "";
+  if (/^(?:async )?def \w+\([^\n]*\).*:\s*\n[ \t]+/.test(value) ||
+      /^(?:from [\w.]+ import \w+|import [\w.]+|print\(.*\))$/.test(value)) return "python";
+  if (/^(?:export )?(?:(?:const|let|var) [\w$]+\s*=|(?:async )?function\s+[\w$]+\s*\(|console\.log\()/.test(value))
+    return "javascript";
+  if (/^#![^\n]*\b(?:ba|z|k)?sh\b/.test(value)) return "bash";
+  // A command name often starts a sentence. Require a complete, simple invocation.
+  if (/^(?:git status|npm (?:test|ci)|npm (?:run|install) [@\w./-]+|git (?:diff|checkout|clone) [\w./:@-]+)(?: +--?[\w=-]+)*$/.test(value))
+    return "bash";
+  if (/^(?:select\b[^;]*\bfrom\s+|insert into |create table |update \w+ set |delete from )/i.test(value) &&
+      /;\s*$/.test(value)) return "sql";
+  if (/^(?:diff --git |--- [^\n]+\n\+\+\+ )/.test(value)) return "diff";
+  return "";
+}
+
+function snippet(parent, document, text, language) {
+  const pre = document.createElement("pre"), code = document.createElement("code");
+  if (language) { code.className = "language-" + language; pre.dataset.language = language; }
+  code.textContent = text;
+  pre.append(code);
+  parent.append(pre);
+}
+
+export function renderMarkdown(text, document, infer = false) {
   const fragment = document.createDocumentFragment();
-  blocks(String(text ?? "").replace(/\r\n?/g, "\n").split("\n"), fragment, document);
+  const source = String(text ?? "").replace(/\r\n?/g, "\n");
+  const language = infer && !INDENT.test(source) && codeLanguage(source);
+  if (language) snippet(fragment, document, source, language);
+  else blocks(source.split("\n"), fragment, document);
   return fragment;
 }
 
@@ -34,15 +69,27 @@ function blocks(lines, parent, document) {
     const line = lines[index];
     if (isBlank(line)) { index++; continue; }
 
+    if (INDENT.test(line)) {
+      const body = [];
+      while (index < lines.length && (INDENT.test(lines[index]) || isBlank(lines[index])))
+        body.push(lines[index++].replace(INDENT, ""));
+      while (body.at(-1) === "") body.pop();
+      const raw = body.join("\n");
+      snippet(parent, document, raw, codeLanguage(raw));
+      continue;
+    }
     const fence = line.match(FENCE);
     if (fence) {
       const body = [];
-      for (index++; index < lines.length && !(lines[index].trim().startsWith(fence[1][0].repeat(fence[1].length)) && !lines[index].trim().replace(/[`~]/g, "")); index++) body.push(lines[index]);
+      const indent = indentOf(line);
       index++;
-      const pre = element("pre"), code = element("code");
-      if (fence[2]) { code.className = "language-" + fence[2]; pre.dataset.language = fence[2]; }
-      code.textContent = body.join("\n");
-      pre.append(code); parent.append(pre);
+      while (index < lines.length) {
+        const next = lines[index++];
+        if (next.match(END_FENCE)?.[1].startsWith(fence[1])) break;
+        body.push(next.slice(Math.min(indent, next.match(/^ */)[0].length)));
+      }
+      const raw = body.join("\n");
+      snippet(parent, document, raw, fence[2] || codeLanguage(raw));
       continue;
     }
 
