@@ -4,6 +4,7 @@ import { answerAgentSessionToolApproval } from '@queries/agent-session/tool-appr
 import { useAgentsQuery } from '@queries/agents/agents';
 import { useConnectors } from '@queries/connectors';
 import { orchestration as core } from '@queries/orchestration';
+import { useCurrentTeamQuery } from '@queries/team/teams';
 import {
   createEffect,
   createMemo,
@@ -149,14 +150,18 @@ export default function Workspace(props: Props) {
   const roster = useAgentsQuery(() => props.visible);
   const connections = useConnectors({ enabled: () => props.visible });
   const apps = () => connections.list().filter((a) => a.status === 'connected');
-  const agents = createMemo(() =>
-    (roster.data ?? []).filter(
-      (a) =>
-        !a.stopped_reason &&
-        !a.harness_id &&
-        !a.auto_accept_permissions &&
-        !a.bot.deleted_at
+  const team = useCurrentTeamQuery(() => props.visible && view() === 'Agents');
+  const activeAgents = createMemo(() =>
+    (roster.data ?? []).filter((a) => !a.stopped_reason && !a.bot.deleted_at)
+  );
+  const teamAgents = createMemo(() =>
+    activeAgents().filter(
+      ({ bot }) =>
+        bot.owner?.type === 'team' && bot.owner.team_id === team.data?.team.id
     )
+  );
+  const agents = createMemo(() =>
+    activeAgents().filter((a) => !a.harness_id && !a.auto_accept_permissions)
   );
   const options = () =>
     agents().map((a) => ({ name: a.bot.name, id: a.bot.id }));
@@ -896,7 +901,16 @@ export default function Workspace(props: Props) {
         </div>
         <section class="lm-board" aria-label="Workflow inspector">
           <nav class="lm-tabs">
-            <For each={['Plan', 'Activity', 'Results', 'Context', 'Schedules']}>
+            <For
+              each={[
+                'Plan',
+                'Agents',
+                'Activity',
+                'Results',
+                'Context',
+                'Schedules',
+              ]}
+            >
               {(v) => (
                 <button
                   type="button"
@@ -908,6 +922,59 @@ export default function Workspace(props: Props) {
               )}
             </For>
           </nav>
+          <Show when={view() === 'Agents'}>
+            <Show
+              when={!team.isError && !roster.isError}
+              fallback={
+                <p role="alert">
+                  Could not load team agents.{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fireAndForget(team.refetch(), 'orchestrator.team');
+                      fireAndForget(roster.refetch(), 'orchestrator.agents');
+                    }}
+                  >
+                    Retry
+                  </button>
+                </p>
+              }
+            >
+              <Show
+                when={!team.isPending && !roster.isPending}
+                fallback={<p>Loading agents…</p>}
+              >
+                <div class="lm-line">
+                  <strong>{team.data?.team.name ?? 'Team'} agents</strong>
+                  <span>{teamAgents().length}</span>
+                </div>
+                <ul class="lm-agents">
+                  <For
+                    each={teamAgents()}
+                    fallback={<li>No active team agents available.</li>}
+                  >
+                    {(agent) => (
+                      <li>
+                        <strong>{agent.bot.name}</strong>
+                        <small>@{agent.bot.handle}</small>
+                        <Show when={agent.bot.description}>
+                          <p>{agent.bot.description}</p>
+                        </Show>
+                        <Show
+                          when={agents().includes(agent)}
+                          fallback={<small>Delegation unavailable</small>}
+                        >
+                          <small class="lm-eligible">
+                            Available for delegation
+                          </small>
+                        </Show>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+            </Show>
+          </Show>
           <Show when={view() === 'Plan'}>
             <div class="lm-line">
               <strong>Execution plan</strong>

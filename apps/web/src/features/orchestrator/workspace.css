@@ -56,6 +56,10 @@
 .lm-frame .lm-item small[data-action=true],.lm-frame .lm-due {color:#ffcb91}
 .lm-frame .lm-task[data-selected=true],.lm-frame button[aria-pressed=true] {border-color:var(--lm-accent);background:#163039}
 .lm-frame input:not([type=checkbox]) {width:100%;min-width:0;border:1px solid var(--lm-border);border-radius:8px;background:#101929;padding:8px;font:inherit;color:inherit}
+.lm-frame .lm-agents {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;padding:0;list-style:none}
+.lm-frame .lm-agents li {display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;background:#192538;border:1px solid var(--lm-border);border-radius:10px;padding:14px}
+.lm-frame .lm-agents small:last-child {margin-top:auto;padding-top:8px}
+.lm-frame .lm-agents .lm-eligible {color:var(--lm-accent)}
 .lm-frame .lm-tabs {display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;position:sticky;top:-14px;background:#121c2b;padding:8px 0;z-index:1}
 .lm-frame .lm-tabs button {font-size:12px;padding:6px}
 .lm-frame .lm-menu {display:none}

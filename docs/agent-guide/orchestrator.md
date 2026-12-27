@@ -4,6 +4,10 @@ Open **Large Marg** in Macro or visit `/app/orchestrator` on the self-hosted
 site. The full page and **LM** dock share a conversation. On smaller screens
 use **Queue** to find work and **Chat** or **Plan** to switch panes.
 
+Open **Agents** to see active agents shared with your current team. Each tile
+shows whether Large Marg can delegate tasks to that agent. Private, stopped
+and deleted agents are excluded from this list.
+
 ## Choose work
 
 **Needs me** counts conversations with actionable tasks and scheduled reviews.
