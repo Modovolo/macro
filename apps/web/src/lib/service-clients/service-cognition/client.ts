@@ -197,6 +197,24 @@ export const cognitionApiServiceClient = {
       { method: 'GET', signal }
     );
   },
+  agentDirectory(signal: AbortSignal) {
+    return fetchWithToken<unknown[]>(`${dcsHost}/orchestration/agents`, {
+      method: 'GET',
+      signal,
+      cache: 'no-store',
+    });
+  },
+  verifyAgent(id: string, signal: AbortSignal) {
+    return fetchWithToken<{ verified: boolean; url: string }>(
+      `${dcsHost}/orchestration/agents`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(id),
+        signal,
+      }
+    );
+  },
   workspace(signal: AbortSignal, since: number) {
     return fetchWithToken<Record<string, unknown>>(
       `${dcsHost}/orchestration/workspace?since=${since}`,

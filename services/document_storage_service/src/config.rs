@@ -67,6 +67,10 @@ env_vars! {
 }
 
 maybe_env_vars! {
+    /// Public server URLs eligible for single-server team agents.
+    pub struct FleetMcpUrl;
+    /// Public Partfinder MCP server.
+    pub struct PartfinderMcpUrl;
     /// Passwords vault endpoint; provision together with issuer and signing key.
     pub struct OpenbaoAddress;
     /// Issuer accepted by the namespace-scoped OpenBao JWT role.
@@ -103,6 +107,10 @@ maybe_env_vars! {
 #[derive(macro_config::MacroConfig)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub struct Config {
+    /// Fleet agent connection address.
+    pub fleet_mcp_url: FleetMcpUrl,
+    /// Partfinder agent connection address.
+    pub partfinder_mcp_url: PartfinderMcpUrl,
     pub openbao_address: OpenbaoAddress,
     pub passwords_jwt_issuer: PasswordsJwtIssuer,
     pub passwords_jwt_kms_key_id: PasswordsJwtKmsKeyId,

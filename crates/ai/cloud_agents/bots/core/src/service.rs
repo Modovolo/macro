@@ -95,6 +95,11 @@ fn is_app_slug(slug: &str) -> bool {
 fn validate_mcp_servers(mcp: &AgentMcpServers) -> Result<(), BotError> {
     let mut seen = std::collections::HashSet::new();
     for server in mcp.servers() {
+        if server.app_slug.starts_with("custom_mcp_") && mcp.servers().len() != 1 {
+            return Err(BotError::BadRequest(
+                "A custom server must be the only connection".to_owned(),
+            ));
+        }
         if !is_app_slug(&server.app_slug) {
             return Err(BotError::BadRequest(format!(
                 "MCP server slug {:?} must be lowercase ascii, digits, '-' or '_'",

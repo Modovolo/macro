@@ -10,12 +10,27 @@ use {connectors_core::models::ConnectorId, connectors_core::service::ConnectionM
 #[derive(Clone)]
 pub struct ConnectorsAppCatalog<S> {
     connectors: Option<S>,
+    custom: Vec<String>,
 }
 
 impl<S> ConnectorsAppCatalog<S> {
     /// Ask `connectors`; `None` where this host has none.
     pub fn new(connectors: Option<S>) -> Self {
-        Self { connectors }
+        Self {
+            connectors,
+            custom: Vec::new(),
+        }
+    }
+
+    /// Permit only deployment-configured addresses as custom agent scopes.
+    pub fn with_servers(mut self, urls: &[Option<&str>]) -> Self {
+        use connectors_core::models::{ServerUrl, custom_server_key};
+        for url in urls.iter().flatten() {
+            if let Ok(server) = ServerUrl::parse(url) {
+                self.custom.push(custom_server_key(server.as_str()));
+            }
+        }
+        self
     }
 }
 
@@ -38,6 +53,9 @@ impl<S: ConnectionManagementService> McpAppCatalog for ConnectorsAppCatalog<S> {
                 "cannot verify MCP app {slug}: connectors are not configured"
             )));
         };
+        if let Some(key) = slug.strip_prefix("custom_mcp_") {
+            return Ok(self.custom.iter().any(|configured| configured == key));
+        }
         connectors.connectable(&app).await.map_err(|error| {
             tracing::warn!(%slug, error = ?error, "MCP app lookup failed");
             BotError::Unavailable(format!("could not verify MCP app {slug}"))

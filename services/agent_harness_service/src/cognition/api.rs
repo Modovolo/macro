@@ -187,6 +187,10 @@ fn api_router(api_context: ApiContext) -> Router {
             api_context.connectors_state.clone(),
         ))
         .route(
+            "/orchestration/agents",
+            axum::routing::get(orchestration::directory).post(orchestration::verify),
+        )
+        .route(
             "/orchestration/workspace",
             axum::routing::get(orchestration::load)
                 .put(orchestration::save)

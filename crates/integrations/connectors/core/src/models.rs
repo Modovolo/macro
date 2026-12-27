@@ -345,13 +345,24 @@ impl Connector {
     }
 }
 
-/// Which apps an agent may reach.
+/// Stable opaque identifier shared by server selection and the egress proxy.
+pub fn custom_server_key(url: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(url.as_bytes())[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Which connections an agent may reach.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Selection {
     /// Every connection the owner has.
     All,
     /// Exactly these apps, connected or not, and no server added by URL.
     Apps(Vec<ConnectorId>),
+    /// Only the owner's connected server whose normalized URL has this key.
+    Custom(String),
 }
 
 impl Selection {
@@ -359,7 +370,12 @@ impl Selection {
         match (self, key) {
             (Self::All, _) => true,
             (Self::Apps(apps), ConnectorKey::App(app)) => apps.contains(app),
-            (Self::Apps(_), ConnectorKey::Server(_)) => false,
+            (Self::Custom(key), ConnectorKey::Server(url)) => {
+                custom_server_key(url.as_str()) == *key
+            }
+            (Self::Apps(_), ConnectorKey::Server(_)) | (Self::Custom(_), ConnectorKey::App(_)) => {
+                false
+            }
         }
     }
 
@@ -368,6 +384,8 @@ impl Selection {
         match (self, other) {
             (Self::All, other) => other.clone(),
             (this, Self::All) => this.clone(),
+            (Self::Custom(a), Self::Custom(b)) if a == b => self.clone(),
+            (Self::Custom(_), _) | (_, Self::Custom(_)) => Self::Apps(Vec::new()),
             (Self::Apps(apps), Self::Apps(others)) => Self::Apps(
                 apps.iter()
                     .filter(|app| others.contains(app))
@@ -726,7 +744,7 @@ impl<Server> McpConnections<Server> {
     /// them, so its tools are not listed twice under two names.
     pub fn destinations(&self) -> Vec<ConnectorKey> {
         match &self.scope {
-            Selection::All => {
+            Selection::All | Selection::Custom(_) => {
                 let mut advertised: Vec<&McpHandle<Server>> = Vec::new();
                 for handle in self.handles() {
                     let shared = advertised

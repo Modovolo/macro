@@ -71,6 +71,8 @@ maybe_env_vars!(
     /// routes reach through each person's own connection to it. When unset,
     /// they answer that no fleet is configured.
     pub struct FleetMcpUrl;
+    /// Public Partfinder MCP address for the orchestrator.
+    pub struct PartfinderMcpUrl;
 );
 
 /// The configuration parameters for the application.
@@ -163,6 +165,8 @@ pub struct Config {
     pub connect_customer_key: ConnectCustomerKey,
     /// Address of the 3D-printer fleet's MCP server.
     pub fleet_mcp_url: FleetMcpUrl,
+    /// Public Partfinder MCP address, without secrets.
+    pub partfinder_mcp_url: PartfinderMcpUrl,
     /// The internal api key
     pub internal_api_key: InternalApiKey,
     /// AI editing worker URL
@@ -365,6 +369,7 @@ impl Config {
             posthog_host: PosthogHost::Unset,
             connect_customer_key: ConnectCustomerKey::Unset,
             fleet_mcp_url: FleetMcpUrl::Unset,
+            partfinder_mcp_url: PartfinderMcpUrl::Unset,
             internal_api_key: InternalApiKey::Comptime(""),
             ai_editing_worker_url: AiEditingWorkerUrl::unwrap_new().to_string(),
             document_permission_jwt: DocumentPermissionJwt::Comptime("DOCUMENT_PERMISSION_JWT"),

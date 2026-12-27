@@ -54,3 +54,22 @@ async fn a_host_without_connectors_refuses_every_slug() {
         .expect_err("nothing to verify against");
     assert!(matches!(error, BotError::Unavailable(message) if message.contains("not configured")));
 }
+
+#[tokio::test]
+async fn only_configured_custom_servers_can_be_pinned() {
+    let url = "https://example.com/mcp";
+    let slug = format!(
+        "custom_mcp_{}",
+        connectors_core::models::custom_server_key(url)
+    );
+    let apps = catalog(&FakeConnectors::new());
+    assert!(!apps.is_connectable_app(&slug).await.unwrap());
+    let configured = apps.with_servers(&[None, Some(url)]);
+    assert!(configured.is_connectable_app(&slug).await.unwrap());
+    assert!(
+        !configured
+            .is_connectable_app("custom_mcp_other")
+            .await
+            .unwrap()
+    );
+}

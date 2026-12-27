@@ -333,6 +333,25 @@ fn readable_slug(slug: &McpServerSlug) -> String {
 pub fn agent_selection(servers: &AgentMcpServers) -> Selection {
     match servers {
         AgentMcpServers::OwnerConnections => Selection::All,
+        // A single reserved slug fits the persisted selection format. Never
+        // interpret a mixed selection as permission to use every connection.
+        AgentMcpServers::Selected { servers }
+            if servers
+                .iter()
+                .any(|s| s.app_slug.starts_with("custom_mcp_")) =>
+        {
+            match servers.as_slice() {
+                [server] => server
+                    .app_slug
+                    .strip_prefix("custom_mcp_")
+                    .and_then(CustomMcpServerKey::parse)
+                    .map_or_else(
+                        || Selection::Apps(Vec::new()),
+                        |key| Selection::Custom(key.to_string()),
+                    ),
+                _ => Selection::Apps(Vec::new()),
+            }
+        }
         AgentMcpServers::Selected { servers } => Selection::Apps(
             servers
                 .iter()
@@ -785,11 +804,7 @@ pub struct CustomMcpServerKey(String);
 impl CustomMcpServerKey {
     /// The key for a server stored under `url`, verbatim as the row holds it.
     pub fn for_url(url: &str) -> Self {
-        let digest: String = Sha256::digest(url.as_bytes())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        Self(digest[..CUSTOM_KEY_HEX_LEN].to_owned())
+        Self(connectors_core::models::custom_server_key(url))
     }
 
     /// Accept a key from a request path.

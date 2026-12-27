@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activity, monitored } from './activity';
+import { findServer, mayDelegate, registered } from './agents';
 import { addTasks, graph, newThread, plan, ready, thread } from './plan';
 
 describe('plan review', () => {
@@ -73,5 +74,66 @@ describe('plan review', () => {
     expect(activity(log).terminal).toBe(false);
     expect(activity(log).finished).toBe(false);
     expect(activity(log).approvals).toHaveLength(1);
+  });
+});
+
+describe('orchestrator service agents', () => {
+  const slug = 'custom_mcp_12345678901234567890123456789012';
+  const url = 'https://example.com/api/mcp';
+  const server = { id: 'fleet', slug, url } as const;
+  const mcp = {
+    scope: 'selected' as const,
+    servers: [{ app_slug: slug, server_name: 'Fleet' }],
+  };
+  const agent = {
+    bot: { handle: 'fleet', owner: { type: 'team' as const, team_id: 'one' } },
+    mcp,
+  };
+  it('reserves a team slot after a rename but ignores private or unrelated agents', () => {
+    const renamed = { ...agent, bot: { ...agent.bot, handle: 'printers' } };
+    const personal = {
+      ...agent,
+      bot: {
+        handle: 'fleet',
+        owner: { type: 'user' as const, user_id: 'one' },
+      },
+    };
+    expect(registered([personal, renamed], 'one', 'fleet', server)).toBe(
+      renamed
+    );
+    expect(registered([agent], 'two', 'fleet', server)).toBeUndefined();
+    expect(registered([personal], 'one', 'fleet', server)).toBeUndefined();
+  });
+  it('keeps a team agent with an unrelated grant out of the service delegation list', () => {
+    const legacy = { ...agent, mcp: { scope: 'owner_connections' as const } };
+    expect(registered([legacy], 'one', 'fleet', server)).toBe(legacy);
+    expect(mayDelegate(legacy, () => true, true)).toBe(false);
+    expect(
+      mayDelegate(
+        { ...legacy, bot: { ...agent.bot, handle: 'research' } },
+        () => false,
+        true
+      )
+    ).toBe(true);
+  });
+  it('matches only the configured server and gates assignment on the exact verification', () => {
+    expect(
+      findServer([{ target: { type: 'server', url: url + '-other' } }], url)
+    ).toBeUndefined();
+    expect(mayDelegate(agent, () => false, true)).toBe(false);
+    expect(mayDelegate(agent, (key) => key === slug, true)).toBe(true);
+    expect(
+      mayDelegate({ ...agent, auto_accept_permissions: true }, () => true, true)
+    ).toBe(false);
+    expect(
+      mayDelegate({ ...agent, harness_id: 'computer' }, () => true, true)
+    ).toBe(false);
+    expect(
+      mayDelegate(
+        { ...agent, mcp: { scope: 'owner_connections' } },
+        () => false,
+        false
+      )
+    ).toBe(true);
   });
 });

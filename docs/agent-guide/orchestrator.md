@@ -4,9 +4,33 @@ Open **Large Marg** in Macro or visit `/app/orchestrator` on the self-hosted
 site. The full page and **LM** dock share a conversation. On smaller screens
 use **Queue** to find work and **Chat** or **Plan** to switch panes.
 
-Open **Agents** to see active agents shared with your current team. Each tile
-shows whether Large Marg can delegate tasks to that agent. Private, stopped
-and deleted agents are excluded from this list.
+## Team agents
+
+Open **Agents** to see your team's agents. The team owner can choose **Set up
+team agents** to register missing Partfinder and Fleet agents across team
+channels. Each uses the managed runtime, asks for permission and has one
+configured MCP server. Setup preserves existing agents, including stopped
+agents and agents whose handles already match. Review conflicting connections
+in agent settings. Private agents stay out of the team list.
+
+1. Choose **Connect** on a tile. If Macro adds the server first, choose
+   **Connect** again to sign in with your own account. Each teammate signs in
+   separately. **Enable** reactivates a disabled connection.
+2. Choose **Verify connection**. Macro reads orders or printers and returns
+   only the verification result and server address. An empty list is valid.
+   A successful check lasts five minutes in this workspace. Recheck after
+   reconnecting or reloading. Only verified, eligible service agents appear
+   in the plan's assignment menu.
+3. Choose **Open agent** to message the agent where direct messages are
+   enabled, or open its settings. Starting a plan task still takes a separate
+   approval.
+
+GovLove supports shared solicitation briefs. Its tile shows **Setup required**
+until an authenticated MCP integration is available.
+
+Both the document storage and agent harness services use the public HTTPS
+addresses in `PARTFINDER_MCP_URL` and `FLEET_MCP_URL`. Configure the same
+addresses on both services. Keep credentials out of these URLs.
 
 ## Choose work
 

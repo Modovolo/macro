@@ -461,11 +461,17 @@ async fn run_server() -> anyhow::Result<()> {
             hosted_runtimes_outbound::pg::PgComputerAgents::new(db.clone()),
         ),
     )
-    .with_mcp_apps(agent_tools::ConnectorsAppCatalog::new(
-        connectors
-            .as_ref()
-            .map(|composed| composed.connectors.clone()),
-    ));
+    .with_mcp_apps(
+        agent_tools::ConnectorsAppCatalog::new(
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+        )
+        .with_servers(&[
+            config.fleet_mcp_url.value(),
+            config.partfinder_mcp_url.value(),
+        ]),
+    );
 
     let authorization_service: AuthorizationService = MacroAuthorizationServiceImpl::new(
         MacroAuthJwtValidator::new(jwt_validation_args.clone()),

@@ -117,3 +117,17 @@ fn api_response_reads_retry_after_as_an_http_date() {
         Some(std::time::Duration::ZERO)
     );
 }
+
+#[test]
+fn custom_scope_matches_only_one_owner_connection_and_never_widens() {
+    let server = ServerUrl::parse("https://one.example/mcp").unwrap();
+    let selected = Selection::Custom(custom_server_key(server.as_str()));
+    let key = ConnectorKey::Server(server);
+    assert!(selected.narrowed(&Selection::All).allows(&key));
+    assert!(selected.narrowed(&selected).allows(&key));
+    assert!(!selected.allows(&ConnectorKey::Server(
+        ServerUrl::parse("https://two.example/mcp").unwrap()
+    )));
+    assert!(!selected.allows(&ConnectorKey::App(ConnectorId::parse("one").unwrap())));
+    assert!(!selected.narrowed(&Selection::Apps(Vec::new())).allows(&key));
+}

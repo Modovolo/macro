@@ -47,6 +47,7 @@ ENV_OVERRIDES = {
     "COMPOSE_PROJECT_NAME": "macro",
     "FUSIONAUTH_PUBLIC_URL": AUTH_ORIGIN,
     # The print fleet the Fleet page shows. Users connect it as an MCP server.
+    "PARTFINDER_MCP_URL": "https://partfinder.modovolo.com/api/mcp",
     "FLEET_MCP_URL": "https://fleet.modovolo.com/api/mcp",
 }
 # Use real Google, omit obsolete RSA signing material and local-only connector

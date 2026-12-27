@@ -492,3 +492,24 @@ fn a_token_matches_only_its_own_stored_hash() {
     assert!(!token.matches_hash(""));
     assert!(!token.matches_hash(&stored.to_uppercase()));
 }
+
+#[test]
+fn custom_agent_selection_fails_closed_for_mixed_or_invalid_scopes() {
+    use agent_session_core::model::AgentMcpServer;
+    let key = CustomMcpServerKey::for_url("https://one.example/mcp");
+    let select = |slugs: &[&str]| {
+        agent_selection(&AgentMcpServers::Selected {
+            servers: slugs
+                .iter()
+                .map(|slug| AgentMcpServer {
+                    app_slug: slug.to_string(),
+                    server_name: "Test".to_owned(),
+                })
+                .collect(),
+        })
+    };
+    let slug = format!("custom_mcp_{key}");
+    assert_eq!(select(&[&slug]), Selection::Custom(key.to_string()));
+    assert_eq!(select(&[&slug, "github"]), Selection::Apps(Vec::new()));
+    assert_eq!(select(&["custom_mcp_bad"]), Selection::Apps(Vec::new()));
+}

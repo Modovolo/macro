@@ -170,6 +170,7 @@ secretGenerator:
       - "OVERRIDE_TEAMMATE_RUNTIME_BUCKET_URL=http://localstack:4566/local-teammate-runtime"
       - "OVERRIDE_UNFURL_SERVICE_URL=http://unfurl-service:8080"
       - "OVERRIDE_WEBHOOK_EVENT_QUEUE=http://localstack:4566/000000000000/webhook-event-queue.fifo"
+      - "PARTFINDER_MCP_URL=https://partfinder.modovolo.com/api/mcp"
       - "PASSWORDS_JWT_ISSUER=macro-local-passwords"
       - "PASSWORDS_JWT_KMS_KEY_ID=alias/macro-local-passwords-jwt"
       - "PIPEDREAM_ALLOWED_ORIGINS=https://macro.modovolo.com"

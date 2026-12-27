@@ -16,6 +16,7 @@ import {
 } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { mountChat } from '../../../vendor/large-marg';
+import { AgentTiles, createDirectory } from './agents';
 import { monitored } from './core/activity';
 import {
   addTasks,
@@ -151,17 +152,15 @@ export default function Workspace(props: Props) {
   const connections = useConnectors({ enabled: () => props.visible });
   const apps = () => connections.list().filter((a) => a.status === 'connected');
   const team = useCurrentTeamQuery(() => props.visible && view() === 'Agents');
-  const activeAgents = createMemo(() =>
-    (roster.data ?? []).filter((a) => !a.stopped_reason && !a.bot.deleted_at)
-  );
-  const teamAgents = createMemo(() =>
-    activeAgents().filter(
-      ({ bot }) =>
-        bot.owner?.type === 'team' && bot.owner.team_id === team.data?.team.id
-    )
+  const directory = createDirectory(
+    connections,
+    props.owner,
+    () => props.visible
   );
   const agents = createMemo(() =>
-    activeAgents().filter((a) => !a.harness_id && !a.auto_accept_permissions)
+    (roster.data ?? []).filter(
+      (a) => !a.bot.deleted_at && directory.eligible(a)
+    )
   );
   const options = () =>
     agents().map((a) => ({ name: a.bot.name, id: a.bot.id }));
@@ -944,34 +943,27 @@ export default function Workspace(props: Props) {
                 when={!team.isPending && !roster.isPending}
                 fallback={<p>Loading agents…</p>}
               >
-                <div class="lm-line">
-                  <strong>{team.data?.team.name ?? 'Team'} agents</strong>
-                  <span>{teamAgents().length}</span>
-                </div>
-                <ul class="lm-agents">
-                  <For
-                    each={teamAgents()}
-                    fallback={<li>No active team agents available.</li>}
-                  >
-                    {(agent) => (
-                      <li>
-                        <strong>{agent.bot.name}</strong>
-                        <small>@{agent.bot.handle}</small>
-                        <Show when={agent.bot.description}>
-                          <p>{agent.bot.description}</p>
-                        </Show>
-                        <Show
-                          when={agents().includes(agent)}
-                          fallback={<small>Delegation unavailable</small>}
-                        >
-                          <small class="lm-eligible">
-                            Available for delegation
-                          </small>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
+                <Show
+                  when={team.data?.team}
+                  keyed
+                  fallback={<p>Join a team to see its agents.</p>}
+                >
+                  {(currentTeam) => (
+                    <AgentTiles
+                      directory={directory}
+                      team={currentTeam}
+                      owner={props.owner}
+                      all={roster.data ?? []}
+                      refresh={async () => {
+                        const result = await roster.refetch({
+                          throwOnError: true,
+                        });
+                        if (!result.data) throw Error('Roster unavailable');
+                        return result.data;
+                      }}
+                    />
+                  )}
+                </Show>
               </Show>
             </Show>
           </Show>

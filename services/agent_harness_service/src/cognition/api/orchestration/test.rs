@@ -54,3 +54,13 @@ async fn scheduled_reviews_are_private_and_idempotent(
     assert!(store(&pool, "a", draft(2)).await.is_ok());
     Ok(())
 }
+
+#[test]
+fn verification_accepts_empty_results_but_not_tool_errors_or_wrong_payloads() {
+    use super::Service;
+    assert!(Service::Partfinder.valid(json!({"orders": []})));
+    assert!(Service::Fleet.valid(json!(r#"{"printers":[]}"#)));
+    assert!(!Service::Fleet.valid(json!({"orders": []})));
+    assert!(!Service::Partfinder.valid(json!({"error": "denied"})));
+    assert!(!Service::Partfinder.valid(json!("expired")));
+}
