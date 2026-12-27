@@ -180,7 +180,7 @@ export function mountChat(container, options = {}) {
     options.onLoad?.({conversationId, count:history.length});
   }
 
-  async function send(message = draft.value, {reference,preserveDraft=false} = {}) {
+  async function send(message = draft.value, {reference,preserveDraft=false,quickReply=false} = {}) {
     message = message.trim();
     if (destroyed || active || disabled || !message) return false;
     if (message === "/game") {
@@ -220,7 +220,7 @@ export function mountChat(container, options = {}) {
     const approvals = new Set();
     let content = "", done, follow = true, fenced = false, preview;
     try {
-      const events = transport({message, reference, conversationId, context: structuredClone(context),
+      const events = transport({message, reference, quickReply, conversationId, context: structuredClone(context),
         history: history.slice(-20), signal: controller.signal});
       for await (const event of events) {
         if (active !== turn) return false;
@@ -302,7 +302,7 @@ export function mountChat(container, options = {}) {
       const dismiss = replyCard(body,request,answer => {
         if (!dismiss || dismissReplies !== dismiss || destroyed || disabled || active || signal.aborted) return;
         if (answer == null) draft.focus();
-        else void send(answer,{preserveDraft:true});
+        else void send(answer,{preserveDraft:true,quickReply:true});
       });
       dismissReplies = dismiss;
     }
