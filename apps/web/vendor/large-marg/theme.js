@@ -46,14 +46,19 @@ output {text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
 
 .markdown {white-space:normal;overflow-wrap:anywhere;overflow-x:auto}
 .markdown :is(p,ul,ol,blockquote,pre,table) {margin:6px 0 12px}
-.markdown :is(h1,h2,h3,h4) {margin:12px 0 4px;font-size:1.15em}
+.markdown :is(h1,h2,h3,h4,h5,h6) {margin:14px 0 6px;font-size:1em;line-height:1.35}
+.markdown h1 {font-size:1.3em}
+.markdown h2 {font-size:1.16em}
+.markdown :is(ul,ol) {padding-inline-start:1.5em}
+.markdown li + li {margin-top:4px}
+.markdown hr {border:0;border-top:1px solid var(--line);margin:14px 0}
 .markdown blockquote {padding-left:12px;border-left:3px solid var(--accent);color:var(--muted)}
 .markdown a,.keyword {color:var(--accent)}
 .markdown table {border-collapse:collapse;display:block;overflow:auto}
 .markdown :is(th,td) {border:1px solid var(--line);padding:6px 10px}
 .markdown th,.card,.codebar {background:var(--panel)}
 pre,code {font:13px/1.6 ui-monospace,monospace;background:#101421;color:#e6eefc;border-radius:5px;padding:2px 4px}
-pre {overflow:auto;max-height:22rem;padding:12px}
+pre {overflow:auto;max-height:22rem;padding:12px;white-space:pre;overflow-wrap:normal;tab-size:4}
 .markdown pre {margin-top:0;border-radius:0 0 8px 8px}
 pre code {padding:0}
 .codebar,.choices {display:flex;align-items:center;gap:8px}
@@ -63,6 +68,13 @@ pre code {padding:0}
 pre .keyword {color:#c6a7ff}
 .card {margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:10px;white-space:normal}
 .card p {margin:6px 0}
+.response,.approval {overflow-wrap:anywhere;border-inline-start:3px solid var(--accent)}
+.approval strong,.approval small {display:block;margin:4px 0}
+.approval p,.approval small {white-space:pre-wrap;text-transform:none;letter-spacing:normal}
+.response .choices,.approval .choices {margin-top:12px;flex-wrap:wrap;justify-content:flex-end}
+.response button {white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.response small {text-transform:none;letter-spacing:normal}
+.response button:last-child,.approval button:last-child {background:var(--accent);color:#101624}
 section:has(.game) > :not(header,.game) {display:none}
 .game {display:flex;flex:1;min-height:0;flex-direction:column;gap:8px;padding:10px;background:#0c1231;color:white}
 .game > div {display:flex;gap:8px;align-items:center}

@@ -338,7 +338,8 @@ export default function Workspace(props: Props) {
   }
   function planningContext(
     history: readonly { role: string; content: string }[],
-    rosterSnapshot: ReturnType<typeof options>
+    rosterSnapshot: ReturnType<typeof options>,
+    messageContext = context()
   ) {
     const names = apps()
       .filter((a) => selected().includes(a.key))
@@ -350,7 +351,7 @@ export default function Workspace(props: Props) {
         .map((m) => ({ ...m, content: m.content.slice(0, 2000) })),
       agents: rosterSnapshot.map((a) => a.name),
       connectedApps: names,
-      context: context(),
+      context: messageContext,
       pinnedNotes: current().notes,
       assignments: current()
         .tasks.slice(-12)
@@ -410,13 +411,13 @@ export default function Workspace(props: Props) {
         else switchTo(newThread());
       },
       onBusy: setBusy,
-      async *transport({ message, history, signal }) {
+      async *transport({ message, history, signal, quickReply }) {
         if (!loaded() || sync.error() || launching())
           throw Error('Wait for workspace sync.');
         const rosterSnapshot = options();
-        const submittedContext = context();
+        const submittedContext = quickReply ? '' : context();
         const payload = JSON.stringify({
-          ...planningContext(history, rosterSnapshot),
+          ...planningContext(history, rosterSnapshot, submittedContext),
           message,
         });
         if (new TextEncoder().encode(payload).length > 48000)
@@ -456,7 +457,7 @@ export default function Workspace(props: Props) {
           ],
           tasks: [...current().tasks, ...additions],
         });
-        if (context() === submittedContext) setContext('');
+        if (!quickReply && context() === submittedContext) setContext('');
         if (additions.length) {
           setView('Plan');
           setPanel(true);
@@ -1197,23 +1198,12 @@ function Session(props: {
         </Show>
         <For each={live()?.approvals}>
           {(a) => (
-            <div class="lm-approval">
+            <div class="lm-approval" role="group" aria-label="Confirm action">
+              <small>Confirmation required</small>
               <b>
-                {a.serverName} · {a.toolName}
+                Run {a.toolName} once on {a.serverName}?
               </b>
               <pre>{JSON.stringify(a.arguments, null, 2)}</pre>
-              <button
-                type="button"
-                disabled={pending()}
-                onClick={() =>
-                  fireAndForget(
-                    answer(a.approvalId, 'approve'),
-                    'orchestrator.approve'
-                  )
-                }
-              >
-                Approve once
-              </button>
               <button
                 type="button"
                 disabled={pending()}
@@ -1224,7 +1214,19 @@ function Session(props: {
                   )
                 }
               >
-                Deny
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending()}
+                onClick={() =>
+                  fireAndForget(
+                    answer(a.approvalId, 'approve'),
+                    'orchestrator.approve'
+                  )
+                }
+              >
+                Confirm
               </button>
             </div>
           )}

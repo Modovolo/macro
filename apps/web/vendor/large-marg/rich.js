@@ -34,22 +34,22 @@ function highlight(code, text) {
   code.append(text.slice(start));
 }
 
-export function renderReply(body, text) {
+export function renderReply(body, text, streaming = false, original = text) {
   body.className = "markdown";
   try {
-    body.replaceChildren(renderMarkdown(text,body.ownerDocument));
+    body.replaceChildren(renderMarkdown(text,body.ownerDocument,!streaming));
     for (const pre of body.querySelectorAll("pre")) {
       const code = pre.querySelector("code");
       const raw = code.textContent;
       const bar = body.ownerDocument.createElement("div");
       bar.className = "codebar";
       node(bar,"small",pre.dataset.language || "Code");
-      copy(bar,raw,"Copy code");
+      if (!streaming) copy(bar,raw,"Copy code");
       pre.before(bar);
-      highlight(code,raw);
+      if (!streaming) highlight(code,raw);
     }
   } catch { body.textContent = text; }
-  if (text) copy(body,text,"Copy response");
+  if (original && !streaming) copy(body,original,"Copy response");
 }
 
 export function recommendations(reply, cards, options, context, valid) {
@@ -67,26 +67,147 @@ export function recommendations(reply, cards, options, context, valid) {
   }
 }
 
+// Only a trusted host event can open a card. Never interpret model text as a decision.
 export async function approve(reply, event, handler, signal) {
-  if (!handler || typeof event.id !== "string" || !event.id || !event.name)
-    throw Error("This tool request needs a host approval handler.");
-  const box = node(reply,"div","","card");
+  if (signal.aborted) return false;
+  const {id, name, summary, expires_at: deadline} = event;
+  if (typeof id !== "string" || !id.trim() || typeof name !== "string" || !name.trim() ||
+      (deadline != null && !Number.isSafeInteger(deadline)))
+    throw Error("Invalid approval request.");
+  const box = node(reply,"div","","card approval");
   box.setAttribute("role","group");
-  node(box,"strong","Allow "+event.name+"?");
-  node(box,"pre",JSON.stringify(event.arguments ?? {},null,2));
+  box.setAttribute("aria-label","Confirm action");
+  const label = node(box,"small","Confirmation required");
+  node(box,"strong",name);
+  if (typeof summary === "string" && summary.trim()) node(box,"p",summary);
+  if (event.arguments != null) node(box,"pre",JSON.stringify(event.arguments,null,2));
+  const state = node(box,"small","");
+  state.setAttribute("role","status");
+  if (!handler) {
+    label.textContent = "Unavailable";
+    state.textContent = "Confirmation unavailable in this chat. Nothing sent.";
+    return false;
+  }
+  if (deadline != null) state.textContent = "Confirm by " + new Date(deadline).toLocaleTimeString();
   const buttons = node(box,"div","","choices");
   const decision = await new Promise(resolve => {
-    const cancel = () => resolve(null);
+    let timer, settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort",cancel);
+      buttons.remove();
+      resolve(deadline != null && Date.now() >= deadline ? null : value);
+    }
+    const cancel = () => finish(null);
     signal.addEventListener("abort",cancel,{once:true});
-    for (const [label,approved] of [["Deny",false],["Approve once",true]]) {
-      node(buttons,"button",label).onclick = () => {
-        signal.removeEventListener("abort",cancel);
-        buttons.remove();
-        resolve(approved);
-      };
+    for (const [label,approved] of [["Cancel",false],["Confirm",true]]) {
+      const button = node(buttons,"button",label);
+      button.type = "button";
+      button.onclick = () => finish(approved);
+    }
+    if (deadline != null) {
+      function checkExpiry() {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) cancel();
+        else timer = setTimeout(checkExpiry,Math.min(remaining,2147483647));
+      }
+      checkExpiry();
     }
   });
-  if (signal.aborted || decision === null) return;
-  await handler(event,{approved:decision,signal});
-  if (!signal.aborted) node(box,"small",decision?"Approved once":"Denied");
+  label.textContent = "Action review";
+  if (signal.aborted || decision === null) {
+    state.textContent = signal.aborted ? "Stopped." : "Request expired. Nothing sent.";
+    return false;
+  }
+  state.textContent = decision ? "Confirming…" : "Cancelling…";
+  try {
+    const result = await handler(event,{approved:decision,signal});
+    if (!signal.aborted) state.textContent = result?.message || (decision ? "Confirmed" : "Cancelled");
+    return !signal.aborted;
+  } catch {
+    if (!signal.aborted) state.textContent = "Could not verify the result. Check the current state before trying again.";
+    return false;
+  }
+}
+
+// The host configures a fixed same-origin route. Never take a URL or action arguments from the event.
+export function approvalHandler(endpoint, request = globalThis.fetch) {
+  if (typeof endpoint !== "string" || !/^\/(?![\/\\])/.test(endpoint) || /[\x00-\x1f]/.test(endpoint))
+    throw Error("Use a same-origin approval path.");
+  return async ({id,conversation_id},{approved,signal}) => {
+    const response = await request(endpoint, {
+      method:"POST", credentials:"same-origin", mode:"same-origin", redirect:"error",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id,conversation_id,approved}), signal
+    });
+    if (!response.ok) throw Error("Approval failed.");
+    const result = await response.json();
+    if (typeof result?.message !== "string" || !result.message.trim()) throw Error("Missing decision result.");
+    return result;
+  };
+}
+
+
+// Reply choices only send ordinary chat text. They never dispatch a tool decision.
+export function suggestedReplies(question) {
+  if (!question || question.length > 500 || /[\r\n]|\b(?:passphrase|token|password|confirmation code|reply exactly|type exactly)\b/i.test(question)) return null;
+  if (/^(?:please )?reply (?:with )?["'“]?yes["'”]? to (?:continue|proceed)[.!]?$/i.test(question))
+    return ["No", "Yes"];
+  if (!/^[^?]+\?$/.test(question)) return null;
+  if (/^(?:would you like|do you want|should (?:I|we)|shall (?:I|we)|may I|can I|want me to|ready to|is (?:this|that) (?:correct|right)|are you (?:ready|sure))\b/i.test(question))
+    return /\bor\b/i.test(question) ? [] : ["No", "Yes"];
+  return /^(?:which|what|where|when|how (?:many|much|would you)|could you|can you|would you (?:prefer|provide))\b/i.test(question) ? [] : null;
+}
+
+export function replyCard(body, request, respond) {
+  // Inspect the completed final paragraph only. Exclude code, examples and quotations.
+  const copyButton = body.lastElementChild?.matches(".copy") ? body.lastElementChild : null;
+  const last = copyButton ? copyButton.previousElementSibling : body.lastElementChild;
+  const list = !request && last?.matches("ul,ol") ? last : null;
+  const paragraph = list ? list.previousElementSibling : last;
+  let choices = request?.choices ?? [];
+  if (!request) {
+    if (!paragraph?.matches("p") || paragraph.querySelector("a, br") ||
+        paragraph.firstElementChild?.matches("code") && paragraph.childNodes.length === 1) return;
+    const question = paragraph.textContent.trim();
+    choices = suggestedReplies(question);
+    if (list) {
+      if (!/^(?:which|what|would you prefer)\b/i.test(question) || !choices ||
+          list.querySelector("a, ul, ol, br") || list.children.length < 2) return;
+      choices = Array.from(list.children,item => item.textContent.trim());
+    }
+  }
+  if (!Array.isArray(choices) || choices.length > 5 || choices.some(choice =>
+    typeof choice !== "string" || !choice || choice.length > 80 || choice !== choice.trim() ||
+    /^[!/@]|[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/.test(choice))) return;
+  const box = node(body,"div","","card response");
+  box.setAttribute("role","group");
+  box.setAttribute("aria-label","Reply to assistant");
+  if (copyButton) copyButton.before(box);
+  const label = node(box,"small","Your reply");
+  if (request) node(box,"p",request.question);
+  else {
+    paragraph.before(box);
+    box.append(paragraph);
+    if (list) list.hidden = true;
+  }
+  const buttons = node(box,"div","","choices");
+  for (const text of new Set(choices)) {
+    const button = node(buttons,"button",text);
+    button.type = "button";
+    button.onclick = () => respond(text);
+  }
+  if (!choices.length) {
+    const button = node(buttons,"button","Write a reply");
+    button.type = "button";
+    button.onclick = () => respond(null);
+  }
+  return () => {
+    if (list) list.hidden = false;
+    buttons.remove();
+    label.remove();
+    box.replaceWith(...box.childNodes);
+  };
 }
