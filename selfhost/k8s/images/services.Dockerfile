@@ -33,10 +33,23 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=shared \
     --mount=type=cache,target=/usr/local/cargo/git/db,sharing=shared \
     --mount=type=cache,target=/app/target,id=macro-k8s-target,sharing=locked \
     --mount=type=cache,target=/compiler,id=macro-services-v1,sharing=locked \
-    cargo build $(for b in $BINS; do printf -- '--bin %s ' "$b"; done) \
-      --features authentication_service/return_passwordless_code,authentication_service/no_rate_limit,search_processing_service/no_pdf \
-    && sccache --show-stats && sccache --stop-server \
-    && mkdir -p /out && for b in $BINS; do cp target/debug/$b /out/ && strip /out/$b; done
+    <<'BUILD'
+#!/bin/bash
+set -euo pipefail
+args=(build --features authentication_service/return_passwordless_code,authentication_service/no_rate_limit,search_processing_service/no_pdf)
+for b in $BINS; do args+=(--bin "$b"); done
+if cargo "${args[@]}" 2>&1 | tee /tmp/cargo.log; then
+    sccache --show-stats
+    sccache --stop-server
+else
+    # On intermittent wrapper launch failures, reuse Cargo's completed work.
+    grep -Fq 'could not execute process `/usr/local/bin/sccache ' /tmp/cargo.log || exit 1
+    echo "Could not start sccache. Retrying once with rustc." >&2
+    RUSTC_WRAPPER= cargo "${args[@]}"
+fi
+mkdir -p /out
+for b in $BINS; do cp "target/debug/$b" /out/; strip "/out/$b"; done
+BUILD
 
 # Runtime = upstream docker/Dockerfile.runtime + the binaries baked in.
 FROM debian:trixie-slim
