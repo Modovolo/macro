@@ -36,6 +36,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=shared \
     <<'BUILD'
 #!/bin/bash
 set -euo pipefail
+# cc-rs also wraps native compiler probes when RUSTC_WRAPPER is named
+# sccache. Keep caching Rust only, leaving C/C++ probe output untouched.
+export RUSTC_WRAPPER=/tmp/rust-cache
+printf '%s\n' '#!/bin/sh' 'exec /usr/local/bin/sccache "$@"' > "$RUSTC_WRAPPER"
+chmod +x "$RUSTC_WRAPPER"
 args=(build --features authentication_service/return_passwordless_code,authentication_service/no_rate_limit,search_processing_service/no_pdf)
 for b in $BINS; do args+=(--bin "$b"); done
 if cargo "${args[@]}" 2>&1 | tee /tmp/cargo.log; then
@@ -43,7 +48,7 @@ if cargo "${args[@]}" 2>&1 | tee /tmp/cargo.log; then
     sccache --stop-server
 else
     # On intermittent wrapper launch failures, reuse Cargo's completed work.
-    grep -Fq 'could not execute process `/usr/local/bin/sccache ' /tmp/cargo.log || exit 1
+    grep -Fq 'could not execute process `/tmp/rust-cache ' /tmp/cargo.log || exit 1
     echo "Could not start sccache. Retrying once with rustc." >&2
     RUSTC_WRAPPER= cargo "${args[@]}"
 fi
