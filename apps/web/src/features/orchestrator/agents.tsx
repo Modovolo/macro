@@ -347,7 +347,7 @@ export function AgentTiles(props: {
               const server = () => serverFor(spec.id);
               const agent = () => agentFor(spec.id);
               return (
-                <li>
+                <li data-agent={spec.id}>
                   <strong>{spec.name}</strong>
                   <small>{spec.description}</small>
                   <Show
