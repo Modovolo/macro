@@ -1,4 +1,4 @@
-import {renderReply, recommendations, approve, approvalHandler} from "./rich.js";
+import {renderReply, recommendations, approve, approvalHandler, replyCard} from "./rich.js";
 import {setupDock} from "./dock.js";
 import {createTransport} from "./transport.js";
 import {mountGame} from "./game.js";
@@ -60,9 +60,14 @@ export function mountChat(container, options = {}) {
   }
   const dock = options.dock ? setupDock(host,root,options.dock) : null;
   let disabled = options.disabled ?? "", generation = 0;
+  let dismissReplies;
+  function retireReplies() {
+    dismissReplies?.();
+    dismissReplies = undefined;
+  }
   function setDisabled(reason = "") {
     disabled = reason;
-    if (reason) stop();
+    if (reason) { retireReplies(); stop(); }
     draft.disabled = submit.disabled = !!reason;
     if (!active) status.textContent = reason || "Ready";
   }
@@ -142,6 +147,7 @@ export function mountChat(container, options = {}) {
     if (destroyed) return;
     stop();
     idle();
+    retireReplies();
     generation++;
     lifecycle.abort();
     lifecycle = new AbortController();
@@ -195,6 +201,7 @@ export function mountChat(container, options = {}) {
       alert.textContent = "Limit your message to 8,000 characters.";
       return false;
     }
+    retireReplies();
     log.querySelector("aside")?.remove();
     const user = bubble("user", message).article;
     const {article: reply, body} = bubble("assistant", "");
@@ -209,6 +216,7 @@ export function mountChat(container, options = {}) {
     status.textContent = "Thinking…";
     log.setAttribute("aria-busy", "true");
     log.scrollTop = log.scrollHeight;
+    let request;
     const approvals = new Set();
     let content = "", done, follow = true, fenced = false, preview;
     try {
@@ -235,6 +243,10 @@ export function mountChat(container, options = {}) {
             }, 80);
           }
           status.textContent = "Responding…";
+        } else if (event.type === "input_request") {
+          if (typeof event.question !== "string" || !event.question.trim() || event.question.length > 1000 || request)
+            throw Error("Invalid input request.");
+          request = event;
         } else if (event.type === "approval") {
           if (features.approvals === false) throw Error("Tool approvals disabled.");
           if (approvals.has(event.id)) throw Error("Duplicate tool approval request.");
@@ -282,7 +294,19 @@ export function mountChat(container, options = {}) {
     } finally {
       clearTimeout(preview);
     }
-    format(body,content);
+    const lead = content;
+    if (request) content += (content ? "\n\n" : "") + request.question;
+    if (request && features.markdown !== false) renderReply(body,lead,false,content);
+    else format(body,lead);
+    if (!approvals.size && features.quickReplies !== false) {
+      const dismiss = replyCard(body,request,answer => {
+        if (!dismiss || dismissReplies !== dismiss || destroyed || disabled || active || signal.aborted) return;
+        if (answer == null) draft.focus();
+        else void send(answer,{preserveDraft:true});
+      });
+      dismissReplies = dismiss;
+    }
+    if (request && !dismissReplies) format(body,content);
     if (follow) log.scrollTop = log.scrollHeight;
     conversationId = done.conversation_id ?? conversationId;
     history.push({role: "user", content: message}, {role: "assistant", content});
@@ -330,6 +354,7 @@ export function mountChat(container, options = {}) {
       return true;
     },
      get busy() {return !!active;}, collapse:dock?.collapse, focus: () => (game ? get(".game canvas") : draft).focus(), destroy() {
+    retireReplies();
     destroyed = true;
     stop();
     lifecycle.abort();

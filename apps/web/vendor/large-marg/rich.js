@@ -34,7 +34,7 @@ function highlight(code, text) {
   code.append(text.slice(start));
 }
 
-export function renderReply(body, text, streaming = false) {
+export function renderReply(body, text, streaming = false, original = text) {
   body.className = "markdown";
   try {
     body.replaceChildren(renderMarkdown(text,body.ownerDocument,!streaming));
@@ -49,7 +49,7 @@ export function renderReply(body, text, streaming = false) {
       if (!streaming) highlight(code,raw);
     }
   } catch { body.textContent = text; }
-  if (text && !streaming) copy(body,text,"Copy response");
+  if (original && !streaming) copy(body,original,"Copy response");
 }
 
 export function recommendations(reply, cards, options, context, valid) {
@@ -146,5 +146,68 @@ export function approvalHandler(endpoint, request = globalThis.fetch) {
     const result = await response.json();
     if (typeof result?.message !== "string" || !result.message.trim()) throw Error("Missing decision result.");
     return result;
+  };
+}
+
+
+// Reply choices only send ordinary chat text. They never dispatch a tool decision.
+export function suggestedReplies(question) {
+  if (!question || question.length > 500 || /[\r\n]|\b(?:passphrase|token|password|confirmation code|reply exactly|type exactly)\b/i.test(question)) return null;
+  if (/^(?:please )?reply (?:with )?["'“]?yes["'”]? to (?:continue|proceed)[.!]?$/i.test(question))
+    return ["No", "Yes"];
+  if (!/^[^?]+\?$/.test(question)) return null;
+  if (/^(?:would you like|do you want|should (?:I|we)|shall (?:I|we)|may I|can I|want me to|ready to|is (?:this|that) (?:correct|right)|are you (?:ready|sure))\b/i.test(question))
+    return /\bor\b/i.test(question) ? [] : ["No", "Yes"];
+  return /^(?:which|what|where|when|how (?:many|much|would you)|could you|can you|would you (?:prefer|provide))\b/i.test(question) ? [] : null;
+}
+
+export function replyCard(body, request, respond) {
+  // Inspect the completed final paragraph only. Exclude code, examples and quotations.
+  const copyButton = body.lastElementChild?.matches(".copy") ? body.lastElementChild : null;
+  const last = copyButton ? copyButton.previousElementSibling : body.lastElementChild;
+  const list = !request && last?.matches("ul,ol") ? last : null;
+  const paragraph = list ? list.previousElementSibling : last;
+  let choices = request?.choices ?? [];
+  if (!request) {
+    if (!paragraph?.matches("p") || paragraph.querySelector("a, br") ||
+        paragraph.firstElementChild?.matches("code") && paragraph.childNodes.length === 1) return;
+    const question = paragraph.textContent.trim();
+    choices = suggestedReplies(question);
+    if (list) {
+      if (!/^(?:which|what|would you prefer)\b/i.test(question) || !choices ||
+          list.querySelector("a, ul, ol, br") || list.children.length < 2) return;
+      choices = Array.from(list.children,item => item.textContent.trim());
+    }
+  }
+  if (!Array.isArray(choices) || choices.length > 5 || choices.some(choice =>
+    typeof choice !== "string" || !choice || choice.length > 80 || choice !== choice.trim() ||
+    /^[!/@]|[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/.test(choice))) return;
+  const box = node(body,"div","","card response");
+  box.setAttribute("role","group");
+  box.setAttribute("aria-label","Reply to assistant");
+  if (copyButton) copyButton.before(box);
+  const label = node(box,"small","Your reply");
+  if (request) node(box,"p",request.question);
+  else {
+    paragraph.before(box);
+    box.append(paragraph);
+    if (list) list.hidden = true;
+  }
+  const buttons = node(box,"div","","choices");
+  for (const text of new Set(choices)) {
+    const button = node(buttons,"button",text);
+    button.type = "button";
+    button.onclick = () => respond(text);
+  }
+  if (!choices.length) {
+    const button = node(buttons,"button","Write a reply");
+    button.type = "button";
+    button.onclick = () => respond(null);
+  }
+  return () => {
+    if (list) list.hidden = false;
+    buttons.remove();
+    label.remove();
+    box.replaceWith(...box.childNodes);
   };
 }
