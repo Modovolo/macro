@@ -25,6 +25,7 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
+import { ServiceTile } from './controls';
 import {
   belongsTo,
   directorySchema,
@@ -347,9 +348,7 @@ export function AgentTiles(props: {
               const server = () => serverFor(spec.id);
               const agent = () => agentFor(spec.id);
               return (
-                <li data-agent={spec.id}>
-                  <strong>{spec.name}</strong>
-                  <small>{spec.description}</small>
+                <ServiceTile spec={spec}>
                   <Show
                     when={server()}
                     fallback={
@@ -476,7 +475,7 @@ export function AgentTiles(props: {
                     }}
                   </Show>
                   <Show when={agent()}>{(a) => openButton(a())}</Show>
-                </li>
+                </ServiceTile>
               );
             }}
           </For>

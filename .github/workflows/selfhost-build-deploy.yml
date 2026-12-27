@@ -97,8 +97,16 @@ jobs:
           name: selfhost-images-${{ github.run_attempt }}
           path: ${{ runner.temp }}/images.json
 
-  build:
+  # Existing image tags are also used to roll back to refs predating these tests.
+  regressions:
     needs: plan
+    if: inputs.tag == ''
+    uses: ./.github/workflows/selfhost-orchestrator.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+
+  build:
+    needs: [plan, regressions]
     if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -162,9 +170,9 @@ jobs:
           key: ${{ steps.restore.outputs.cache-primary-key }}
 
   deploy:
-    needs: [plan, build]
+    needs: [plan, regressions, build]
     # Runs when build succeeded or was skipped because all tags already exist.
-    if: ${{ !cancelled() && !failure() && needs.plan.result == 'success' && inputs.deploy }}
+    if: ${{ !cancelled() && !failure() && needs.plan.result == 'success' && (inputs.tag != '' || needs.regressions.result == 'success') && inputs.deploy }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment:

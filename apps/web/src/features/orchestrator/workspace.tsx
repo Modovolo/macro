@@ -17,6 +17,7 @@ import {
 import { createStore } from 'solid-js/store';
 import { mountChat } from '../../../vendor/large-marg';
 import { AgentTiles, createDirectory } from './agents';
+import { ChatHost, WorkflowSearch } from './controls';
 import { monitored } from './core/activity';
 import {
   addTasks,
@@ -778,14 +779,7 @@ export default function Workspace(props: Props) {
               Import browser chats to Macro
             </button>
           </Show>
-          <input
-            data-owns-keyboard=""
-            type="search"
-            aria-label="Search workflows"
-            placeholder="Find a workflow"
-            value={search()}
-            onInput={(e) => setSearch(e.currentTarget.value)}
-          />
+          <WorkflowSearch value={search()} onInput={setSearch} />
           <select
             data-owns-keyboard=""
             aria-label="Queue filter"
@@ -898,8 +892,11 @@ export default function Workspace(props: Props) {
               onInput={(e) => setContext(e.currentTarget.value)}
             />
           </details>
-          {/* Shadow DOM retargets composer keystrokes to the chat host. */}
-          <div class="lm-messages" data-owns-keyboard="" ref={root} />
+          <ChatHost
+            mount={(node) => {
+              root = node;
+            }}
+          />
           <small>
             {sync.status()} · Macro account. Core sends your message, recent
             chat, agent names, task titles and status, selected app names and
