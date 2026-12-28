@@ -1,4 +1,12 @@
 export const theme = `
+article .tool-activity {display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:6px 0;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;white-space:normal;text-align:left;color:var(--accent)}
+article .tool-activity.failed {color:var(--marg-error,#ff998f)}
+article .tool-activity svg {width:16px;height:16px;flex:none;color:inherit;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.tool-activity span {min-width:0;display:flex;align-items:baseline;gap:2px 9px;flex-wrap:wrap}
+.tool-activity strong {font:600 11px/16px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+article .tool-activity small {margin:0;color:var(--ink);font:13px/18px system-ui,sans-serif;overflow-wrap:anywhere}
+article .model-footer {margin-top:10px;color:var(--muted);font:11px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
 :host {
   position:relative; display:block; height:100%; min-height:0; container-type:inline-size;
   font:14px/1.55 system-ui,sans-serif; color-scheme:dark;
@@ -42,7 +50,7 @@ footer {margin:0 18px 12px;justify-content:space-between}
 output {text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
 [role=alert] {color:var(--marg-error,#ffac99);margin:0 18px 10px;overflow-wrap:anywhere}
 [role=alert]:empty {display:none}
-@container (max-width:330px) {footer small,svg{display:none} header{padding:10px} main{padding:12px}}
+@container (max-width:330px) {footer small,header svg{display:none} header{padding:10px} main{padding:12px}}
 
 .markdown {white-space:normal;overflow-wrap:anywhere;overflow-x:auto}
 .markdown :is(p,ul,ol,blockquote,pre,table) {margin:6px 0 12px}

@@ -55,7 +55,13 @@ export const thread = z.object({
     )
     .optional(),
   messages: z.array(
-    z.object({ role: z.enum(['user', 'assistant']), content: z.string() })
+    z.object({
+      role: z.enum(['user', 'assistant']),
+      content: z.string(),
+      execution: z
+        .object({ model: z.string().nullish(), tier: z.string().nullish() })
+        .optional(),
+    })
   ),
   tasks: z.array(
     task.extend({

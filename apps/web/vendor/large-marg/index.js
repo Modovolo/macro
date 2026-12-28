@@ -1,4 +1,4 @@
-import {renderReply, recommendations, approve, approvalHandler, replyCard} from "./rich.js";
+import {toolActivity, modelFooter, renderReply, recommendations, approve, approvalHandler, replyCard} from "./rich.js";
 import {setupDock} from "./dock.js";
 import {createTransport} from "./transport.js";
 import {mountGame} from "./game.js";
@@ -166,8 +166,13 @@ export function mountChat(container, options = {}) {
       .map(({role, content}) => ({role, content}));
     for (const message of messages) {
       if (!["user","assistant"].includes(message.role) || typeof message.content !== "string") continue;
-      const {article} = bubble(message.role,message.content);
-      if (message.role === "assistant") cards(article,message.cards);
+      const {article, body} = bubble(message.role,message.content);
+      if (message.role === "assistant") {
+        if (features.toolActivity !== false && Array.isArray(message.toolActivity))
+          for (const tool of message.toolActivity) toolActivity(article, body, tool);
+        cards(article,message.cards);
+        if (features.modelFooter !== false) modelFooter(article, message.execution);
+      }
     }
     if (!history.length) {
       const intro = append(log, "aside", "");
@@ -270,7 +275,9 @@ export function mountChat(container, options = {}) {
           continue;
         } else if (Object.hasOwn(options.renderers ?? {},event.type)) {
           await extension(event,reply,signal);
-        } else if (event.type === "progress" || event.type === "tool") {
+        } else if (event.type === "tool") {
+          if (features.toolActivity !== false) toolActivity(reply, body, event);
+        } else if (event.type === "progress") {
           const detail = append(reply, "small", event.label || event.name || event.text);
           reply.insertBefore(detail, body);
         } else if (options.onEvent) {
@@ -307,6 +314,7 @@ export function mountChat(container, options = {}) {
       dismissReplies = dismiss;
     }
     if (request && !dismissReplies) format(body,content);
+    if (features.modelFooter !== false) modelFooter(reply, done.execution);
     if (follow) log.scrollTop = log.scrollHeight;
     conversationId = done.conversation_id ?? conversationId;
     history.push({role: "user", content: message}, {role: "assistant", content});
