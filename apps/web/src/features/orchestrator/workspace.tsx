@@ -348,7 +348,7 @@ export default function Workspace(props: Props) {
     return {
       history: history
         .slice(-6)
-        .map((m) => ({ ...m, content: m.content.slice(0, 2000) })),
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
       agents: rosterSnapshot.map((a) => a.name),
       connectedApps: names,
       context: messageContext,
@@ -429,6 +429,10 @@ export default function Workspace(props: Props) {
             'Planning unavailable. Check your connection and the Core integration.'
           );
         if (signal.aborted || disposed) return;
+        const execution = {
+          model: response.value.model,
+          tier: response.value.tier,
+        };
         const result = plan(response.value.advice);
         const additions = addTasks(result.tasks, rosterSnapshot);
         yield { type: 'text', text: result.answer };
@@ -453,7 +457,7 @@ export default function Workspace(props: Props) {
           messages: [
             ...current().messages,
             { role: 'user', content: message },
-            { role: 'assistant', content: result.answer },
+            { role: 'assistant', content: result.answer, execution },
           ],
           tasks: [...current().tasks, ...additions],
         });
@@ -462,7 +466,7 @@ export default function Workspace(props: Props) {
           setView('Plan');
           setPanel(true);
         }
-        yield { type: 'done' };
+        yield { type: 'done', execution };
       },
     });
     try {

@@ -211,3 +211,34 @@ export function replyCard(body, request, respond) {
     box.replaceWith(...box.childNodes);
   };
 }
+
+// Only structured host events can create activity rows. Never stringify tool payloads.
+export function toolActivity(article, body, event) {
+  const row = node(article, "div", "", "tool-activity");
+  row.setAttribute("role", "status");
+  const svg = article.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = article.ownerDocument.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", "M14 6l4 4 4-4a6 6 0 0 1-8 7L6 21a2.12 2.12 0 0 1-3-3l8-8a6 6 0 0 1 7-8Z");
+  svg.append(path);
+  row.append(svg);
+  const failed = event?.failed === true;
+  row.classList.toggle("failed", failed);
+  const detail = node(row, "span", "");
+  node(detail, "strong", failed ? "Tool failed" : "Tool call");
+  const label = [event?.label, event?.name, event?.text].find(v => typeof v === "string" && v.trim());
+  if (label) {
+    const text = label.trim().replace(/\s+/g, " ").replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
+    node(detail, "small", text.length > 160 ? text.slice(0, 159) + "…" : text);
+  }
+  article.insertBefore(row, body);
+}
+
+export function modelFooter(article, execution) {
+  const {model, tier} = execution ?? {};
+  if (typeof model !== "string" || !/^[\w][\w.:/@+-]{0,119}$/.test(model) || /^(large-marg|auto)$/i.test(model)) return;
+  const prefix = typeof tier === "string" && /^[\w-]{1,32}$/.test(tier) ? tier + " · " : "";
+  const footer = node(article, "div", prefix + model, "model-footer");
+  footer.setAttribute("aria-label", "Responding model " + model);
+}

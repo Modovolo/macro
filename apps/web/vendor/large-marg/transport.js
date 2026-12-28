@@ -66,22 +66,28 @@ export function createTransport({adapter = "marg", endpoint, fetch: request = gl
         {status: response.status});
     }
     if (adapter === "tradepapi") {
-      const {reply, tools} = await response.json();
+      const {reply, tools, execution, toolActivity} = await response.json();
       if (typeof reply !== "string" || !reply.trim()) throw Error("Empty assistant reply.");
-      if (Array.isArray(tools)) for (const label of tools) yield {type: "tool", label};
+      if (Array.isArray(toolActivity)) {
+        for (const {name, failed} of toolActivity) yield {type: "tool", name, failed};
+      } else if (Array.isArray(tools)) for (const label of tools) yield {type: "tool", label};
       yield {type: "text", text: reply};
-      yield {type: "done"};
+      yield execution ? {type: "done", execution} : {type: "done"};
       return;
     }
+    let model = response.headers?.get?.("x-harness-model");
+    const tier = response.headers?.get?.("x-harness-tier");
     for await (const data of packets(response.body)) {
       if (adapter === "marg" && data === "[DONE]") {
-        yield {type: "done"};
+        yield model ? {type: "done", execution: {model, ...(tier && {tier})}} : {type: "done"};
         return;
       }
       const event = JSON.parse(data);
       if (event.type === "error" || event.error)
         throw Error(event.error?.message || event.message || "Assistant failed.");
       if (adapter === "marg") {
+        if (event.model && event.model !== "large-marg") model = event.model;
+        if (event.type === "tool") yield event;
         const delta = event.choices?.[0]?.delta;
         if (delta?.tool_calls) throw Error("Handle tool calls on the application server.");
         if (delta?.content) yield {type: "text", text: delta.content};
